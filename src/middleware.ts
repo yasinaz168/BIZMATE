@@ -9,8 +9,9 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
  * 2. Protected routes: halaman aplikasi hanya untuk pengguna yang login.
  * 3. Pengguna yang sudah login tidak perlu buka login/register lagi.
  *
- * NOTE: pengecekan "punya bisnis atau belum" dilakukan di layout
- * (perlu query database), bukan di sini.
+ * NOTE: pengecekan "punya bisnis atau belum" untuk halaman terlindungi
+ * dilakukan di layout (perlu query database); untuk /login & /register,
+ * middleware ikut mengeceknya agar user diantar ke tempat yang tepat.
  */
 
 const PROTECTED_PREFIXES = [
@@ -71,10 +72,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Sudah login tapi membuka login/register → ke dashboard
+  // Sudah login tapi membuka login/register → antar ke tempat yang tepat:
+  // belum punya profil bisnis → /onboarding, sudah → /dashboard.
   if (isAuthPage && user) {
+    const { data: business } = await supabase
+      .from("businesses")
+      .select("id")
+      .eq("owner_id", user.id)
+      .maybeSingle();
+
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = business ? "/dashboard" : "/onboarding";
     url.search = "";
     return NextResponse.redirect(url);
   }

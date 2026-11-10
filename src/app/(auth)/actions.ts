@@ -6,8 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { translateAuthError } from "@/lib/auth-errors";
 import { safeInternalPath } from "@/lib/utils";
 
-function getOrigin(): string {
-  const h = headers();
+async function getOrigin(): Promise<string> {
+  const h = await headers();
   const origin = h.get("origin");
   if (origin) return origin;
   const host = h.get("host");
@@ -58,7 +58,7 @@ export async function signUpAction(
   }
 
   const supabase = await createClient();
-  const origin = getOrigin();
+  const origin = await getOrigin();
 
   const { data, error } = await supabase.auth.signUp({
     email,

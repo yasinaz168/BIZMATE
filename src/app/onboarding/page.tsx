@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { SetupNotice } from "@/components/setup-notice";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { signOutAction } from "@/app/(auth)/actions";
 import { OnboardingForm } from "./onboarding-form";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -59,12 +60,22 @@ export default async function OnboardingPage() {
       title="Siapkan Bisnismu"
       subtitle="Satu menit saja — supaya laporan dan AI Assistant bekerja dari data yang benar."
       footer={
-        <p className="text-xs">
-          Butuh bantuan?{" "}
-          <a href="mailto:hello@bizmate.id" className="font-semibold text-primary-ink hover:underline">
-            hello@bizmate.id
-          </a>
-        </p>
+        <div className="flex flex-col gap-2 text-xs">
+          <p>
+            Butuh bantuan?{" "}
+            <a href="mailto:hello@bizmate.id" className="font-semibold text-primary-ink hover:underline">
+              hello@bizmate.id
+            </a>
+          </p>
+          <form action={signOutAction}>
+            <button
+              type="submit"
+              className="text-muted-foreground transition-colors hover:text-primary-ink hover:underline"
+            >
+              Bukan akunmu? Masuk dengan akun lain
+            </button>
+          </form>
+        </div>
       }
     >
       <OnboardingForm defaultName={defaultName} />
