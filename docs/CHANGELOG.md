@@ -2,6 +2,64 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-11-29 — Unified AI Processing Layer
+
+- **`POST /api/assistant/process`**: entrypoint tunggal untuk semua input AI —
+  `type: "text"` → delegasi ke `/api/assistant/chat`, `type: "image"` →
+  `/api/assistant/nota`, `type: "audio"` → `/api/assistant/stt`. Response
+  seragam `{ type, provider, simulation, result, warnings[] }`.
+- Rate limit scope baru `"assistant"` (10/menit + 200/hari per user).
+- Endpoint lama (`/chat`, `/nota`, `/stt`, `/orders`) tetap berfungsi —
+  `/process` adalah lapisan di atasnya.
+
+## 2026-11-28 — Speech-to-Text (STT)
+
+- **Speech-to-Text (STT)**: audio → teks (OpenAI Whisper) untuk mengalirkan ke flow LLM/Order.
+  - Backend: `src/lib/stt/` (config, types, mock, whisper, registry) + test `mock.test.ts`.
+  - API: `POST /api/assistant/stt` — multipart `audio` ≤25MB, MIME MP3/WAV/WebM → Whisper (bila `STT_API_KEY`) atau mock.
+  - UI: `AudioRecorder` (`src/components/audio-recorder.tsx`) — tombol mic → MediaRecorder browser → record WebM → POST ke STT → teks masuk ke chat/notes. Dipasang di `/assistant` (sebelah tombol kirim) dan `/transaksi/baru` (sebelah textarea catatan).
+  - Fallback mock berlabel `[SIMULASI]` jujur.
+  - Docs: `AI_INTEGRATION.md` (tambah section STT), `API_DOCUMENTATION.md` (tambah endpoint `/api/assistant/stt`).
+
+## 2026-11-28 — Basic Reports & AI Order Intelligence
+
+- **Laporan (`/laporan`)**: halaman ComingSoon diganti laporan nyata —
+  preset periode (hari ini/7 hari/30 hari/bulan ini/bulan lalu/kustom
+  `from`/`to` kalender Jakarta), ringkasan pemasukan/pengeluaran/laba
+  bersih/jumlah transaksi, grafik harian/bulanan (Recharts), top produk,
+  rincian metode pembayaran, 15 transaksi terbaru, dan export CSV via
+  `GET /api/reports/export` (rentang sama, delimiter `;` untuk Excel
+  id-ID). Hanya `status='completed'` yang dihitung (aturan R1);
+  agregasi dibatasi `REPORT_MAX_ROWS=5000` baris dengan peringatan
+  `truncated` yang jujur.
+  - Lib baru: `src/lib/reports/{params,aggregate,data}.ts` + tests.
+- **AI Order Intelligence (`/pesanan`)**: pesan customer (mis. WhatsApp)
+  → AI menyusun DRAFT order → pengguna konfirmasi → transaksi income
+  `source='ai_order'`.
+  - Migration `00008_orders_ai_order.sql`: tabel `orders` (RLS
+    owner-only, tanpa DELETE — batal via status `cancelled`), unique
+    partial index `orders_business_request_uidx` untuk idempotency,
+    dan perluasan CHECK `transactions.source` dengan `'ai_order'`.
+  - `POST /api/assistant/orders`: auth → validasi message/request_id →
+    rate limit scope `order` (10/menit + 200/hari) → business_id dari
+    lookup server → `runOrderParser` (LLM atau Mode Simulasi
+    `order-mock.ts`, berlabel jujur) → `validateOrderDraft` (total
+    dihitung ulang server) → INSERT `orders` status `pending`.
+    `request_id` sama → replay order lama, tanpa baris baru.
+  - Server actions `confirmOrderAction`/`cancelOrderAction`: validasi
+    ulang `parsed_items` dari DB, insert transaksi dengan
+    `request_id = order.id` (idempotency ganda), guard
+    `.eq("status","pending")` anti race.
+  - UI `/pesanan`: form tempel pesan + daftar order + konfirmasi/batal;
+  nav sidebar & drawer mobile ditambah item "Pesanan".
+- **Penyesuaian terkait**: `TransactionSource` & badge/filter
+  transaksi kini mengenal `ai_order` ("Pesanan AI").
+- **Tests**: +6 berkas test (params/aggregate/data reports,
+  validate/confirm/view orders, order-mock, route orders) — total
+  658 test hijau; `npm run build` sukses.
+- **Catatan deployment**: migration 00008 harus dijalankan manual di
+  Supabase SQL Editor setelah 00007.
+
 ## 2026-11-01 — Dokumentasi Sistem & AI Agent Onboarding
 
 - Dibuat `AGENTS.md` (instruksi utama untuk AI agent) dan 13 dokumen di

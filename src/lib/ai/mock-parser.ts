@@ -73,7 +73,7 @@ const PAYMENT_PATTERNS: Array<{ re: RegExp; method: PaymentMethod }> = [
 
 const UNIT_WORDS = "pcs|buah|unit|butir|gelas|porsi|mangkuk|cup|liter|kg|pack";
 
-function detectPayment(text: string): PaymentMethod | null {
+export function detectPayment(text: string): PaymentMethod | null {
   for (const { re, method } of PAYMENT_PATTERNS) {
     if (re.test(text)) return method;
   }
@@ -96,7 +96,7 @@ function normalizeMoney(s: string): number | null {
  * Mengembalikan juga posisi substring yang telah dicocokkan agar
  * deteksi quantity tidak salah membaca angka nominal sebagai jumlah.
  */
-interface MoneyHit {
+export interface MoneyHit {
   value: number;
   index: number;
   length: number;
@@ -117,7 +117,7 @@ function multiplierFor(rawMatch: string): number {
   return 1;
 }
 
-function detectMoney(text: string): MoneyHit[] {
+export function detectMoney(text: string): MoneyHit[] {
   const hits: MoneyHit[] = [];
   const push = (m: RegExpExecArray | RegExpMatchArray) => {
     // pola fallback tanpa capture group → nilai = match utuh
@@ -174,7 +174,7 @@ function detectMoney(text: string): MoneyHit[] {
 }
 
 /** Versi teks tanpa nominal uang — agar "75" di "Rp75.000" tidak dibaca sbg jumlah */
-function stripMoney(text: string): string {
+export function stripMoney(text: string): string {
   // P3: pola tanggal (ISO & dash/slash pendek) diganti spasi SAMA PANJANG
   // agar tidak terbaca sebagai kuantitas ("…2026-03-15 beli…" → "15" bukan
   // jumlah), sementara index deteksi nominal tetap sejajar.
@@ -215,7 +215,7 @@ function detectDate(text: string): string | null {
 }
 
 /** Jumlah unit: "3 kaos", "lima gelas", "10pcs" → number; null = tidak disebut */
-function detectQuantity(textWithoutMoney: string): number | null {
+export function detectQuantity(textWithoutMoney: string): number | null {
   const m = textWithoutMoney.match(new RegExp(`\\b(\\d{1,3})\\s*(?:${UNIT_WORDS})?\\b`));
   if (m) {
     const n = Number(m[1]);

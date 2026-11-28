@@ -62,6 +62,7 @@ flowchart TB
 - `src/lib/rate-limit.ts`: Upstash Redis sliding-window.
   - `chat`: 10/menit + 200/hari per user.
   - `save`: 10/menit + 200/hari per user.
+  - `order`: 10/menit + 200/hari per user (AI Order Intelligence).
 - **Fail-open by design**: tanpa `UPSTASH_*` env, rate limit
   nonaktif (dicatat `logRateLimitEvent` outcome `disabled`) — aplikasi
   tetap jalan untuk dev. Di produksi sebaiknya dikonfigurasi.
@@ -69,7 +70,11 @@ flowchart TB
 
 ## Idempotency (anti double-submit)
 
-- Unique partial index `transactions_business_request_uidx`.
+- Unique partial index `transactions_business_request_uidx` dan
+  `orders_business_request_uidx` (pembuatan order AI).
+- Konversi order → transaksi memakai `transactions.request_id =
+  order.id` + guard status `pending` — konfirmasi ganda/race tidak
+  menggandakan transaksi.
 - Payload mismatch → 409/`PAYLOAD_MISMATCH` (mencegah request_id sama
   dipakai untuk data berbeda).
 - RPC `create_sale` atomic: validasi→hitung→insert dalam satu

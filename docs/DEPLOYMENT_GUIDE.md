@@ -43,8 +43,9 @@ berurutan, satu per satu. Bukan `supabase db push`.
    - `00005_pos_setup.sql`
    - `00006_transaction_mutation_setup.sql`
    - `00007_conversation_management.sql`
+   - `00008_orders_ai_order.sql`
 3. Verifikasi: tabel `profiles, businesses, products, transactions,
-   transaction_items, ai_conversations, ai_messages` ada; RPC
+   transaction_items, ai_conversations, ai_messages, orders` ada; RPC
    `create_sale` ada; RLS enabled.
 4. **Redirect URLs**: Authentication → URL Configuration → tambahkan
    `http://localhost:3000/auth/callback` dan
@@ -105,7 +106,7 @@ Set di Project → Settings → Environment Variables (Production):
 
 ## 5. Checklist Production Readiness
 
-- [ ] Semua 7 migration sudah dijalankan & terverifikasi.
+- [ ] Semua 8 migration sudah dijalankan & terverifikasi.
 - [ ] `NEXT_PUBLIC_SUPABASE_*` benar di Vercel Production.
 - [ ] Redirect URLs Supabase memuat domain produksi.
 - [ ] `UPSTASH_*` diisi (rate limit aktif).

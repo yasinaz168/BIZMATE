@@ -1,6 +1,6 @@
 # DATABASE_SCHEMA.md — Skema Database Bizmate One
 
-Sumber kebenaran: `supabase/migrations/00001`–`00007` (PostgreSQL,
+Sumber kebenaran: `supabase/migrations/00001`–`00008` (PostgreSQL,
 dijalankan manual via Supabase SQL Editor secara berurutan).
 Semua migration dibungkus `begin; … commit;`, idempotent, dan
 fail-fast pada prasyarat.
@@ -13,7 +13,9 @@ erDiagram
     businesses ||--o{ products : has
     businesses ||--o{ transactions : has
     businesses ||--o{ ai_conversations : has
+    businesses ||--o{ orders : has
     transactions ||--o{ transaction_items : has
+    orders }o--o| transactions : "menjadi (transaction_id)"
     ai_conversations ||--o{ ai_messages : has
 
     profiles {
@@ -118,8 +120,9 @@ erDiagram
 
 ### transactions
 - `total` DISIMPAN (bukan generated) — dihitung aplikasi/RPC; CHECK `total >= 0`.
-- `source`: `manual` (form), `ai_chat` (dari AI assistant), `receipt_scan`
-  (disiapkan, OCR belum menulis), `pos` (checkout kasir).
+- `source`: `manual` (form), `ai_chat` (dari AI assistant), `ai_order`
+  (konfirmasi order AI Order Intelligence, migration 00008),
+  `receipt_scan` (disiapkan, OCR belum menulis), `pos` (checkout kasir).
 - `status`: `completed` (default; SATU-SATUNYA yang masuk ringkasan
   keuangan), `draft`, `void`.
 - `request_id` uuid NULL — idempotency key; **unique partial index**
@@ -142,6 +145,30 @@ erDiagram
 - `product_name` = snapshot nama saat itu — nama produk boleh berubah/
   produk dihapus (`product_id` SET NULL) tanpa merusak histori.
 - `total` per item = subtotal baris (dihitung RPC, bukan aplikasi).
+
+### orders (migration 00008 — AI Order Intelligence)
+
+- Draft pesanan customer hasil parse AI (`/api/assistant/orders`);
+  status `pending` → `confirmed` (kolom `transaction_id` terisi) /
+  `cancelled`. **Tidak ada DELETE** — GRANT hanya SELECT/INSERT/UPDATE;
+  pembatalan lewat status agar riwayat pesan customer tetap ada.
+- `parsed_items jsonb` = draft item `[{title, quantity, unit_price,
+  notes?}]` — **bukan sumber kebenaran**: divalidasi ulang
+  (`validateOrderDraft`) saat insert DAN saat konfirmasi.
+- `total numeric(14,2)` = dihitung server saat insert; saat konfirmasi
+  transaksi dibuat ulang perhitungannya dari `parsed_items`.
+- `request_id uuid` — idempotency pembuatan order; unique partial index
+  `orders_business_request_uidx ON (business_id, request_id)
+  WHERE request_id IS NOT NULL`.
+- `transaction_id uuid → transactions(id) ON DELETE SET NULL` — order
+  confirmed menunjuk transaksi hasilnya.
+- CHECK: `customer_name` ≤120, `raw_message` 1–2000,
+  `payment_method in (cash,transfer,qris,ewallet)` atau null,
+  `status in (pending,confirmed,cancelled)`.
+- Index: `orders_business_status_idx (business_id, status,
+  created_at desc)`; trigger `orders_set_updated_at`.
+- RLS: SELECT/INSERT/UPDATE `is_business_owner(business_id)`; anon &
+  PUBLIC di-revoke.
 
 ### ai_conversations / ai_messages
 - `ai_messages.conversation_id` FK `ON DELETE CASCADE`.
@@ -170,8 +197,9 @@ Semua tabel RLS-enabled. Pola:
 - **profiles**: SELECT/UPDATE hanya `id = auth.uid()` (kebijakan tambahan
   INSERT dari 00003).
 - **businesses**: SELECT/INSERT/UPDATE/DELETE `owner_id = auth.uid()`.
-- **products / transactions / transaction_items**: semua operasi melalui
-  `is_business_owner(business_id)`.
+- **products / transactions / transaction_items / orders**: semua
+  operasi melalui `is_business_owner(business_id)` (orders: tanpa
+  DELETE — lihat §orders).
 - **ai_conversations**: via `is_business_owner(business_id)` + UPDATE
   policy (00003) agar judul/last_message_at bisa diubah pemilik.
 - **ai_messages**: via `is_conversation_owner(conversation_id)`.
@@ -185,4 +213,7 @@ Semua tabel RLS-enabled. Pola:
   `business_id` konsisten (RPC create_sale atau trigger validasi).
 - `products.stock` boleh NULL (tak dilacak) atau ≥0; hanya `create_sale`
   yang mengubah stok saat ini — tidak ada penyesuaian stok manual.
-- Belum ada tabel `orders`, `inventory_movements`, `audit_log`.
+- `orders.parsed_items` adalah draft dari AI — selalu validasi ulang
+  (`validateOrderDraft`) sebelum dipakai; `orders.total` juga dihitung
+  ulang saat konfirmasi transaksi.
+- Belum ada tabel `inventory_movements`, `audit_log`.

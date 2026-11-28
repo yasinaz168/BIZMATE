@@ -1,8 +1,19 @@
 # AI_INTEGRATION.md — Integrasi AI di Bizmate One
 
-Dua subsistem AI: **LLM chat** (transaksi via percakapan) dan **OCR**
-(pembacaan nota). Keduanya opsional — tanpa kredensial, aplikasi tetap
-berjalan dengan mode simulasi yang berlabel jujur.
+Tiga subsistem AI: **LLM chat** (transaksi via percakapan), **OCR**
+(pembacaan nota), dan **Speech-to-Text** (audio → teks). Semua opsional —
+tanpa kredensial, aplikasi tetap berjalan dengan mode simulasi yang
+berlabel jujur.
+
+## Unified AI Processing Layer
+
+Entrypoint tunggal untuk semua input AI: `POST /api/assistant/process`.
+
+- `type: "text"` → delegasi ke `/api/assistant/chat` (LLM)
+- `type: "image"` → delegasi ke `/api/assistant/nota` (OCR)
+- `type: "audio"` → delegasi ke `/api/assistant/stt` (STT)
+
+Keuntungan: satu rate limit, satu monitoring, lebih mudah debug.
 
 ## 1. LLM Chat Assistant
 
@@ -89,7 +100,97 @@ flowchart LR
     SAVE --> T[("transactions source='ai_chat'")]
 ```
 
-## 2. OCR Receipt Scanner
+## 2. AI Order Intelligence
+
+Pesan customer (mis. dari WhatsApp, ditempel manual) → draft order →
+konfirmasi user → transaksi `source='ai_order'`.
+
+### Parser (`src/lib/ai/order-llm.ts` + `order-mock.ts`)
+
+- `runOrderParser(message, businessName)` → `OrderLlmResult`
+  `{parsed, simulationMode, status, reason?}` — paralel dengan
+  `runAssistant`.
+- Kontrak output: `OrderParseResponse` `{reply, customer_name,
+  payment_method, items[]}` — items berisi intent saja; harga yang
+  tidak disebut TIDAK boleh dikarang (system prompt eksplisit).
+- Retry/timeout identik `llm.ts` (maks 2 percobaan, deadline 23 dtk,
+  retry hanya error transient); provider gagal → fallback simulasi
+  berlabel `provider_error`.
+- **Mode Simulasi** `parseOrderSimulation`: rule-based — pesan dipecah
+  per baris/koma/`;`/"dan <angka>"; tiap segmen butuh nominal yang bisa
+  ditafsirkan (`@`/`per`/`seharga` = harga satuan, `total` = total
+  segmen); segmen ambigu (jumlah + nominal tanpa penanda, multi nominal)
+  DILEWATI dan dilaporkan di `reply` — tidak ditebak.
+
+### Validasi & Penyimpanan
+
+- `validateOrderDraft` (`src/lib/orders/validate.ts`) dipakai dua kali:
+  setelah parse (sebelum INSERT `orders`) dan saat konfirmasi (bacaan
+  ulang `parsed_items` dari DB). `total = Σ round2(qty × harga)`
+  selalu dihitung di validator — kolom `total` di `orders` dan
+  `transactions` bukan input tepercaya.
+- `POST /api/assistant/orders`: rate limit scope `order`, `request_id`
+  UUID idempotency (`orders_business_request_uidx`), status selalu
+  `pending` — TIDAK menulis transactions.
+- Konversi → transaksi: `buildOrderTransactionPayload`
+  (`src/lib/orders/confirm.ts`) + `confirmOrderAction` — insert
+  `transactions` dengan `request_id = order.id` (idempotency kedua)
+  lalu guard `.eq("status","pending")` menandai order confirmed.
+
+```mermaid
+flowchart LR
+    MSG["Pesan customer (paste)"] --> API["/api/assistant/orders"]
+    API --> P["runOrderParser (LLM / simulasi)"]
+    P --> V["validateOrderDraft"]
+    V -->|valid| O[("orders status='pending'")]
+    V -->|bukan order| R["reply klarifikasi"]
+    O --> UI["/pesanan — review draf"]
+    UI -->|Konfirmasi| ACT["confirmOrderAction"]
+    ACT --> T[("transactions source='ai_order'")]
+    ACT --> O2[("orders status='confirmed'")]
+```
+
+## 3. Speech-to-Text (STT)
+
+### Konfigurasi (`src/lib/stt/config.ts`)
+
+| Env var | Peran |
+|---|---|
+| `STT_PROVIDER` | `"mock"` (default) atau `"whisper"` |
+| `STT_API_KEY` | API key LLM (sama dengan LLM chat — hemat biaya) |
+| `STT_API_BASE_URL` | endpoint opsional (default OpenAI) |
+| `STT_MODEL` | model Whisper (default `whisper-1`) |
+
+`isSttConfigured()` = `Boolean(STT_API_KEY)`. Key dibaca server-side
+saja — tidak pernah `NEXT_PUBLIC_`.
+
+### Provider (`src/lib/stt/`)
+
+- `types.ts`: kontrak `SttProvider`, `SttProviderResult`, `SttResult`,
+  `SttField` (status read/needs_review/unread).
+- `registry.ts`: `registerSttProviders()` → Whisper bila `STT_API_KEY`
+  ada, else mock. Konstanta `MAX_STT_AUDIO_BYTES` (25MB),
+  `ALLOWED_STT_MIME_TYPES` (MP3/WAV/WebM).
+- `mock.ts`: provider simulasi deterministik — teks contoh Bahasa
+  Indonesia berlabel `[SIMULASI]` + `simulation:true`.
+- `whisper.ts`: provider nyata — OpenAI Whisper v2 (POST
+  `/audio/transcriptions`, multipart `file`, model `whisper-1`,
+  language `id`). Timeout 60 detik via AbortController.
+
+### API
+
+- `POST /api/assistant/stt`: multipart `audio` → auth → validasi ukuran
+  ≤25MB, MIME → provider → `{provider, simulation, text, warnings[]}`.
+  Rate limit bila perlu (opsional).
+
+### UI
+
+- `AudioRecorder` (`src/components/audio-recorder.tsx`): tombol mic →
+  MediaRecorder browser → record WebM → POST ke `/api/assistant/stt`
+  → teks masuk ke chat/notes. Dipasang di `/assistant` (sebelah tombol
+  kirim) dan `/transaksi/baru` (sebelah textarea catatan).
+
+## 4. OCR Receipt Scanner
 
 ### Konfigurasi (`src/lib/ocr/config.ts`)
 
@@ -138,9 +239,11 @@ browser. Kredensial divalidasi ketat (`type==="service_account"`,
 - Google Vision mengembalikan rawText nyata, tetapi **draft terstruktur
   untuk provider nyata masih unread** — parsing struk ke field
   (shop_name, items, total) via LLM adalah pekerjaan berikutnya.
-- UI upload di `/assistant/nota` masih `ComingSoon`.
+- UI upload di `/assistant/nota` kini halaman scanner nyata
+  (`nota-scanner.tsx`); draft provider nyata tetap unread sampai
+  struktur otomatis via LLM tersedia.
 
-## 3. Prinsip AI yang Dijaga di Seluruh Aplikasi
+## 4. Prinsip AI yang Dijaga di Seluruh Aplikasi
 
 1. **Tidak menebak** — field tak terbaca = null/unread; AI menanyakan
    balik daripada mengarang.

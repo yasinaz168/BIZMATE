@@ -21,7 +21,7 @@ export const MAX_PAGE = 1000;
 /** Batas baris ringkasan nominal — di atas ini ringkasan disembunyikan. */
 export const SUMMARY_MAX_ROWS = 2000;
 
-export type TransactionSource = "pos" | "ai_chat" | "receipt_scan" | "manual";
+export type TransactionSource = "pos" | "ai_chat" | "ai_order" | "receipt_scan" | "manual";
 export type TransactionStatus = "completed" | "draft" | "void";
 
 /** Keputusan produk (R1): HANYA 'completed' masuk ringkasan keuangan. */
@@ -115,10 +115,10 @@ export function parseTransactionsParams(sp: ParamBag): TransactionFilters {
   const rawType = firstParam(sp, "type");
   const type = rawType === "income" || rawType === "expense" ? rawType : null;
 
-  // source: pos / ai_chat / receipt_scan / manual
+  // source: pos / ai_chat / ai_order / receipt_scan / manual
   const rawSource = firstParam(sp, "source");
   const source: TransactionSource | null =
-    rawSource === "pos" || rawSource === "ai_chat" || rawSource === "receipt_scan" || rawSource === "manual"
+    rawSource === "pos" || rawSource === "ai_chat" || rawSource === "ai_order" || rawSource === "receipt_scan" || rawSource === "manual"
       ? (rawSource as TransactionSource)
       : null;
 

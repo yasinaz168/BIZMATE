@@ -147,7 +147,8 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 
 ## 10. AI Receipt Scanner (OCR)
 
-- **Status**: ◐ PARTIAL — backend lengkap, UI upload belum ada.
+- **Status**: ◐ PARTIAL — backend + UI scanner ada; struktur draft
+  provider nyata (Google Vision) masih unread.
 - **File**: `src/app/api/assistant/nota/route.ts` +
   `src/lib/ocr/{provider,registry,mock,google-vision,config,structure,image-validate,types,register}.ts`.
 - **Backend**: POST multipart `image` → auth → validasi (≤10MB,
@@ -160,19 +161,80 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 - **Prinsip**: OCR tidak pernah menulis DB — hanya draft untuk review.
   Draft Google Vision nyata saat ini berstatus unread + warning jujur
   (struktur otomatis via LLM belum ada).
-- **UI**: `/assistant/nota` masih `ComingSoon`.
+- **UI**: `/assistant/nota` kini halaman scanner nyata
+  (`nota-scanner.tsx`); draft provider nyata tetap unread sampai
+  struktur otomatis via LLM tersedia.
 
 ## 11. Laporan
 
-- **Status**: ⏳ UI_ONLY — `src/app/(app)/laporan/page.tsx` menampilkan
-  `ComingSoon`. Data untuk laporan sudah ada di `transactions`.
+- **Status**: ✅ VERIFIED
+- **File**: `src/app/(app)/laporan/page.tsx` +
+  `src/lib/reports/{params,aggregate,data}.ts` +
+  `src/components/reports/report-chart.tsx` +
+  `src/app/api/reports/export/route.ts`.
+- **Fitur**: preset periode (hari ini, 7 hari, 30 hari, bulan ini,
+  bulan lalu, kustom `from`/`to` kalender Asia/Jakarta); ringkasan
+  pemasukan, pengeluaran, laba/rugi bersih, jumlah transaksi; grafik
+  harian (rentang ≤62 hari) atau bulanan; produk terlaris; rincian
+  metode pembayaran; 15 transaksi terbaru; export CSV.
+- **Aturan**: hanya `status='completed'` yang dihitung (R1); agregasi
+  dibatasi `REPORT_MAX_ROWS=5000` — bila terpotong, UI menampilkan
+  peringatan `truncated` (jujur, bukan angka parsial diam-diam).
+- **Export**: `GET /api/reports/export?from=YYYY-MM-DD&to=YYYY-MM-DD`
+  → CSV delimiter `;` (Excel id-ID), auth + business_id server-side.
 
-## 12. AI Business Insights
+## 12. Pesanan AI (Order Intelligence)
+
+- **Status**: ✅ VERIFIED
+- **File**: `src/app/(app)/pesanan/{page,order-capture,order-list,actions}.tsx/ts`
+  + `src/app/api/assistant/orders/route.ts` +
+  `src/lib/orders/{types,validate,confirm,view}.ts` +
+  `src/lib/ai/{order-llm,order-mock}.ts` + migration `00008`.
+- **Alur**: tempel pesan customer → `POST /api/assistant/orders` →
+  parser AI/simulasi → `validateOrderDraft` → INSERT `orders` status
+  `pending` → pengguna menekan **Konfirmasi** → server action membuat
+  transaksi income `source='ai_order'` → order `confirmed` + tautan
+  `transaction_id`. **Batalkan** hanya untuk order pending.
+- **Idempotency ganda**: `request_id` UUID dari klien → unique index
+  `orders_business_request_uidx` (replay tidak menggandakan order);
+  konfirmasi memakai `request_id = order.id` pada transactions +
+  guard `.eq("status","pending")` (konfirmasi ganda/race aman).
+- **Keamanan**: business_id dari lookup server; `parsed_items` divalidasi
+  ulang dari DB saat konfirmasi; total selalu dihitung server; rate
+  limit scope `order` (10/menit + 200/hari); error berbahasa Indonesia.
+- **Mode Simulasi**: `order-mock.ts` rule-based — item ambigu (jumlah +
+  nominal tanpa penanda) DILEWATI dan dilaporkan, tidak dikarang.
+
+## 13. Speech-to-Text & Unified AI Layer
+
+- **Status**: ✅ VERIFIED (backend + API + UI recorder); provider nyata
+  (Whisper) memerlukan `STT_API_KEY`.
+- **File**: `src/app/api/assistant/{stt,process}/route.ts` +
+  `src/lib/stt/{config,types,mock,whisper,registry}.ts` +
+  `src/components/audio-recorder.tsx`.
+- **STT**: `POST /api/assistant/stt` — multipart `audio` ≤25MB
+  (MP3/WAV/WebM) → Whisper v2 (`language=id`, memakai `STT_API_KEY`/
+  `STT_PROVIDER=whisper`) atau mock simulasi → `{provider, simulation,
+  text, warnings[]}`. Mock berlabel `[SIMULASI]` jujur.
+- **Unified Layer**: `POST /api/assistant/process` — entrypoint tunggal
+  `type: "text"|"image"|"audio"` → delegasi internal ke `/chat`, `/nota`,
+  `/stt`. Response seragam `{type, provider, simulation, result,
+  warnings[]}`. Rate limit scope `"assistant"` (10/menit + 200/hari).
+- **UI**: `AudioRecorder` (tombol mic → MediaRecorder browser → WebM →
+  STT) dipasang di `/assistant` (input chat) dan `/transaksi/baru`
+  (textarea catatan). Teks hasil transkrip mengisi field input —
+  tetap melewati validasi & konfirmasi yang sama.
+- **Catatan**: `/process` adalah lapisan di atas endpoint lama
+  (`/chat`, `/nota`, `/stt`, `/orders`) yang tetap berfungsi; delegasi
+  via fetch internal dengan cookie diteruskan — auth/RLS tetap
+  ditegakkan endpoint tujuan.
+
+## 14. AI Business Insights
 
 - **Status**: ◐ PARTIAL — insight rule-based (`src/lib/insight.ts`)
   tampil di dashboard dari data nyata; insight berbasis LLM belum ada.
 
-## 13. Pengaturan Bisnis
+## 15. Pengaturan Bisnis
 
 - **Status**: ✅ VERIFIED
 - **File**: `src/app/(app)/pengaturan/` + `actions.ts`
@@ -181,13 +243,14 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   update phone di profiles; `revalidatePath` untuk refresh.
 - **Akses**: sign out via `signOutAction` di header.
 
-## 14. Fitur yang TIDAK Ada (belum diimplementasi)
+## 16. Fitur yang TIDAK Ada (belum diimplementasi)
 
-- ❌ Order intelligence (pesan WA → order) — belum ada tabel orders.
+- ❌ Integrasi WhatsApp Business API (pesan order masih ditempel manual).
 - ❌ Inventory movement (stok masuk/keluar manual, histori pergerakan,
   notifikasi stok menipis, audit trail stok).
-- ❌ Export data (CSV/PDF).
+- ❌ Export PDF / export data non-laporan (CSV laporan sudah ada).
 - ❌ Multi-user per bisnis / role-based access (owner-only).
-- ❌ WhatsApp Business API integration.
 - ❌ Void/refund transaksi via UI (kolom status 'void' ada, belum ada
-  alur void; transaksi POS memang tidak bisa diubah/dihapus via API).
+  alur void; transaksi POS memang tidak bisa diubah/dihapus via API;
+  order yang sudah confirmed juga tidak bisa dibatalkan — void
+  transaksi adalah alur terpisah).

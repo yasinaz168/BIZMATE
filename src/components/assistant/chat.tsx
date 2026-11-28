@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatIDR } from "@/lib/format";
 import { newAiRequestId } from "@/lib/ai/save-idempotency";
 import { ConversationList } from "./conversation-list";
+import { AudioRecorder } from "@/components/audio-recorder";
 import {
   deleteConversationAction,
   type ConversationDeleteResult,
@@ -144,6 +145,8 @@ export function AssistantChat({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleTranscript = (text: string) => setInput(text);
 
   const [conversationId, setConversationId] = useState<string | null>(
     initialConversationId
@@ -618,6 +621,7 @@ export function AssistantChat({
           {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           Kirim
         </Button>
+        <AudioRecorder onTranscript={handleTranscript} />
       </form>
       <p className="text-center text-xs text-muted-foreground">
         Asisten tidak akan menyimpan apa pun tanpa konfirmasimu. Angka di preview bisa kamu edit

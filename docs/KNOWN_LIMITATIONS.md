@@ -7,15 +7,15 @@ Dikelompokkan per domain.
 
 | Fitur | Status | Dampak |
 |---|---|---|
-| Laporan/Reports | ⏳ ComingSoon | Belum ada rekap harian/mingguan/bulanan, export |
-| AI Receipt Scanner UI | ◐ backend only | `/assistant/nota` ComingSoon; API `/api/assistant/nota` sudah jalan |
+| Laporan/Reports | ✅ | Ada; dibatasi 5000 baris (`REPORT_MAX_ROWS`) — di atas itu `truncated` + peringatan |
+| AI Receipt Scanner UI | ◐ | `/assistant/nota` kini halaman scanner nyata; struktur OCR provider nyata masih unread |
 | Struktur OCR provider nyata | ◐ | Google Vision hanya rawText; draft terstruktur masih unread |
 | AI Business Insights (LLM) | ◐ | Hanya rule-based `insight.ts`; belum ada insight LLM |
-| Order Intelligence | ❌ | Tidak ada order dari WhatsApp/pesan |
+| Order Intelligence | ◐ | Pesan ditempel manual → draft order → konfirmasi; parser simulasi konservatif (item ambigu dilewati); belum ada integrasi WhatsApp API |
 | Inventory management | ❌ | Tidak ada stok masuk/keluar, histori, notifikasi menipis |
 | Edit/hapus transaksi via UI | ❌ | Data bisa diubah via API (non-POS) tetapi tidak ada UI |
-| Void/refund transaksi | ❌ | Status `void` ada di skema, tidak ada alur |
-| Export data (CSV/PDF) | ❌ | — |
+| Void/refund transaksi | ❌ | Status `void` ada di skema, tidak ada alur; order `confirmed` tidak bisa dibatalkan (sudah jadi transaksi) |
+| Export data (CSV/PDF) | ◐ | CSV laporan saja (`/api/reports/export`); belum ada export PDF/produknya |
 | Multi-user/role per bisnis | ❌ | 1 user = 1 bisnis, owner-only |
 | WhatsApp Business API | ❌ | — |
 

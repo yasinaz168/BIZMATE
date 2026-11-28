@@ -76,6 +76,7 @@ export function toTransactionListItem(row: TransactionRawRow): TransactionListIt
     source:
       row.source === "pos" ||
       row.source === "ai_chat" ||
+      row.source === "ai_order" ||
       row.source === "receipt_scan" ||
       row.source === "manual"
         ? (row.source as TransactionSource)
@@ -103,6 +104,7 @@ export interface BadgeSpec {
 const SOURCE_BADGES: Record<TransactionSource, BadgeSpec> = {
   pos: { label: "POS", variant: "deep" },
   ai_chat: { label: "AI Chat", variant: "default" },
+  ai_order: { label: "Pesanan AI", variant: "deep" },
   receipt_scan: { label: "Nota", variant: "muted" },
   manual: { label: "Manual", variant: "outline" },
 };

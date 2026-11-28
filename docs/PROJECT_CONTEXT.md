@@ -34,9 +34,9 @@ Status: ✅ VERIFIED (kode+test ada) · ◐ PARTIAL · ⏳ UI_ONLY/coming soon �
 | Kasir / POS checkout multi-item | ✅ | `kasir/` + RPC `create_sale` (migration 00005) |
 | AI Chat Assistant (transaksi via chat) | ✅ | `/api/assistant/chat` + `/save`; preview→konfirmasi→simpan |
 | AI Receipt Scanner (OCR) | ◐ | Backend lengkap (`/api/assistant/nota`, provider mock + Google Vision); UI upload belum ada |
-| Laporan | ⏳ | Halaman `laporan/page.tsx` masih `ComingSoon`; data sudah tersedia di `transactions` |
+| Laporan (preset periode, grafik, top produk, export CSV) | ✅ | `/laporan` + `lib/reports/*` + `/api/reports/export` |
 | AI Business Insights (LLM) | ◐ | Insight rule-based sudah jalan; insight LLM belum diimplementasi |
-| Order Intelligence (WhatsApp order → transaksi) | ❌ | Belum ada; belum ada tabel orders |
+| Order Intelligence (pesan customer → order → konfirmasi → transaksi) | ✅ | `/pesanan` + tabel `orders` (00008) + `/api/assistant/orders`; konfirmasi → transaksi `source='ai_order'` |
 | Inventory masuk/keluar & notifikasi stok menipis | ❌ | Stok hanya terpotong via `create_sale`; tidak ada kartu stok |
 | WhatsApp Business API | ❌ | Di luar scope saat ini |
 

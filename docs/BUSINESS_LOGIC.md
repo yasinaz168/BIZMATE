@@ -42,8 +42,9 @@ dibuktikan dari kode ditandai **UNKNOWN**.
   tersebut agar aman dari pergeseran hari.
 
 ### Sumber (`source`)
-`manual` | `ai_chat` | `receipt_scan` | `pos`. Semua input yang sudah
-ada menggunakan nilai yang valid; `receipt_scan` belum dipakai penulisan
+`manual` | `ai_chat` | `ai_order` | `receipt_scan` | `pos`.
+`ai_order` = transaksi hasil konfirmasi order AI Order Intelligence
+(migration 00008); `receipt_scan` belum dipakai penulisan
 (transaksi dari OCR belum ada — OCR hanya menghasilkan draft).
 
 ### Idempotency
@@ -105,6 +106,24 @@ ada menggunakan nilai yang valid; `receipt_scan` belum dipakai penulisan
 - Rate limit: 10 chat/menit + 200/hari per user (Upstash; **fail-open**
   bila Redis tidak dikonfigurasi).
 
+## 5b. AI Order Intelligence (Pesanan)
+
+- Pesan customer → parser AI/simulasi → **draft order** di tabel
+  `orders` (status `pending`). Order BUKAN transaksi — ia hanya intent
+  terstruktur + audit (`raw_message`).
+- **Konfirmasi wajib**: `confirmOrderAction` memvalidasi ulang
+  `parsed_items` dari DB (`validateOrderDraft`), menghitung ulang
+  total, lalu insert SATU transaksi income `source='ai_order'`,
+  `status='completed'`, `payment_method` default `cash` bila null.
+- Order `confirmed` tidak bisa dibatalkan (sudah menjadi transaksi —
+  void transaksi adalah alur terpisah yang belum ada). Order
+  `pending` bisa `cancelled`; tidak ada DELETE orders.
+- Idempotency ganda: `orders.request_id` (pembuatan draft) dan
+  `transactions.request_id = order.id` (konversi) — keduanya unique
+  partial index per bisnis.
+- Parser simulasi order konservatif: segmen ambigu (jumlah + nominal
+  tanpa `@`/`per`/`total`) dilewati & dilaporkan, tidak ditebak.
+
 ## 6. OCR Nota
 
 - OCR menghasilkan **draft** (`ReceiptDraft`) untuk review manual —
@@ -128,9 +147,11 @@ ada menggunakan nilai yang valid; `receipt_scan` belum dipakai penulisan
 
 ## 8. Yang Belum Ada (aturan bisnis yang belum didefinisikan)
 
-- Tidak ada konsep "order" terpisah dari transaksi.
+- Order sudah menjadi "transaksi pending konfirmasi"; yang belum ada
+  adalah order yang terhubung ke katalog produk / stok.
 - Tidak ada kategori pengeluaran baku, tidak ada anggaran.
-- Tidak ada P&L formal (labarugi) — laporan masih coming soon.
+- Tidak ada P&L formal (labarugi) — laporan `/laporan` merangkum
+  pemasukan/pengeluaran/laba periode berjalan, bukan pembukuan resmi.
 - Tidak ada multi-mata-uang (selalu IDR).
 - Tidak ada pajak/NPWP.
 - **UNKNOWN**: apakah transaksi manual/AI ke produk katalog akan
