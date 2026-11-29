@@ -118,8 +118,9 @@ export interface LlmResult {
 
 /** Buang code fence ```json ... ``` dan petik objek JSON pertama */
 function extractJson(raw: string): string | null {
-  const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = fence ? fence[1] : raw;
+  const clean = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fence = clean.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fence ? fence[1] : clean;
   const start = body.indexOf("{");
   const end = body.lastIndexOf("}");
   if (start === -1 || end <= start) return null;
@@ -204,7 +205,8 @@ export async function runAssistant(
         body: JSON.stringify({
           model: config.model,
           temperature: 0.2,
-          max_tokens: 400,
+          max_tokens: 1000,
+          response_format: { type: "json_object" },
           messages: [
             {
               role: "system",
