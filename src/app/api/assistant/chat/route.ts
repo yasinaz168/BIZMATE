@@ -19,11 +19,17 @@ import type {
  * 1. Auth + bisnis (RLS aktif — hanya data milik pengguna ini).
  * 2. Verifikasi conversationId milik pengguna; bila tidak → buang.
  * 3. Muat riwayat ≤ 14 pesan; buat conversation baru bila perlu.
- * 4. Simpan pesan pengguna, panggil LLM (atau Mode Simulasi berlabel).
- * 5. Simpan balasan assistant (+ structured_data) dan kembalikan intent —
+ * 4. Bila editFromMessageId ada: hapus pesan user itu dan semua pesan
+ *    setelahnya (kirim ulang), lalu lanjut seperti pesan baru.
+ * 5. Simpan pesan pengguna, panggil LLM (atau Mode Simulasi berlabel).
+ * 6. Simpan balasan assistant (+ structured_data) dan kembalikan intent —
  *    TIDAK MENYIMPAN TRANSAKSI di sini. Simpan hanya via /api/assistant/save
- *    setelah konfirmasi pengguna.
+ *    setelah konfirmasi pengguna. Transaksi yang sudah tersimpan tidak
+ *    dihapus saat pesan chat diedit.
  */
+
+const MESSAGE_ID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
@@ -45,6 +51,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     message?: unknown;
     conversationId?: unknown;
+    editFromMessageId?: unknown;
   } | null;
 
   const message = typeof body?.message === "string" ? body.message.trim() : "";
@@ -53,6 +60,26 @@ export async function POST(request: Request) {
       { error: "Pesan wajib diisi (maksimal 1000 karakter)." },
       { status: 400 }
     );
+  }
+
+  let editFromMessageId: string | null = null;
+  if (body?.editFromMessageId != null && body.editFromMessageId !== "") {
+    if (
+      typeof body.editFromMessageId !== "string" ||
+      !MESSAGE_ID_RE.test(body.editFromMessageId)
+    ) {
+      return NextResponse.json(
+        { error: "Pesan yang diedit tidak valid." },
+        { status: 400 }
+      );
+    }
+    if (typeof body.conversationId !== "string" || body.conversationId.length === 0) {
+      return NextResponse.json(
+        { error: "Pesan yang diedit tidak ditemukan di percakapan ini." },
+        { status: 400 }
+      );
+    }
+    editFromMessageId = body.editFromMessageId;
   }
 
   // ---------- rate limiting (AI-R3.2) ----------
@@ -115,6 +142,104 @@ export async function POST(request: Request) {
     isNewConversation = true;
   }
 
+  if (editFromMessageId && !conversationId) {
+    return NextResponse.json(
+      { error: "Pesan yang diedit tidak ditemukan di percakapan ini." },
+      { status: 400 }
+    );
+  }
+
+  // ---------- edit & kirim ulang ----------
+  // Hapus pesan user yang diedit DAN semua pesan sesudahnya, supaya
+  // riwayat yang masuk ke LLM tidak masih memuat versi lama. Hanya
+  // pesan role=user di percakapan yang sudah terverifikasi. Transaksi
+  // tersimpan tidak ikut terhapus.
+  if (editFromMessageId && conversationId) {
+    const { data: target, error: targetError } = await supabase
+      .from("ai_messages")
+      .select("id, role, conversation_id, created_at")
+      .eq("id", editFromMessageId)
+      .maybeSingle();
+
+    if (targetError) {
+      logDbError(
+        {
+          route: "api/assistant/chat",
+          table: "ai_messages",
+          op: "select",
+          step: "pesan yang diedit",
+        },
+        targetError
+      );
+      return NextResponse.json(
+        { error: "Gagal memperbarui pesan. Coba lagi." },
+        { status: 500 }
+      );
+    }
+
+    if (
+      !target ||
+      target.conversation_id !== conversationId ||
+      target.role !== "user"
+    ) {
+      return NextResponse.json(
+        { error: "Pesan yang diedit tidak ditemukan di percakapan ini." },
+        { status: 400 }
+      );
+    }
+
+    const { data: tail, error: tailError } = await supabase
+      .from("ai_messages")
+      .select("id")
+      .eq("conversation_id", conversationId)
+      .gte("created_at", target.created_at);
+
+    if (tailError) {
+      logDbError(
+        {
+          route: "api/assistant/chat",
+          table: "ai_messages",
+          op: "select",
+          step: "pesan setelah edit",
+        },
+        tailError
+      );
+      return NextResponse.json(
+        { error: "Gagal memperbarui pesan. Coba lagi." },
+        { status: 500 }
+      );
+    }
+
+    const ids = [
+      ...new Set([
+        ...(tail ?? []).map((row) => String(row.id)),
+        String(target.id),
+      ]),
+    ];
+
+    const { error: deleteError } = await supabase
+      .from("ai_messages")
+      .delete()
+      .in("id", ids)
+      .eq("conversation_id", conversationId);
+
+    if (deleteError) {
+      logDbError(
+        {
+          route: "api/assistant/chat",
+          table: "ai_messages",
+          op: "delete",
+          step: "kirim ulang",
+        },
+        deleteError
+      );
+      return NextResponse.json(
+        { error: "Gagal memperbarui pesan. Coba lagi." },
+        { status: 500 }
+      );
+    }
+  }
+
   // ---------- riwayat (AI-R1: 14 pesan TERBARU, urutan kronologis) ----------
   // Query memakai order DESC + limit 14 sehingga yang terambil adalah
   // pesan-pesan TERBARU (bukan 14 terawal); hasil dibalik di memori agar
@@ -142,6 +267,25 @@ Jawaban asisten sebelumnya: ${row.content}`
         : row.content;
     return { role: row.role as "user" | "assistant", content };
   });
+
+  // Pesan pertama percakapan yang diedit → judul daftar ikut teks baru.
+  if (editFromMessageId && history.length === 0) {
+    const { error: titleError } = await supabase
+      .from("ai_conversations")
+      .update({ title: message.slice(0, 60) })
+      .eq("id", conversationId);
+    if (titleError) {
+      logDbError(
+        {
+          route: "api/assistant/chat",
+          table: "ai_conversations",
+          op: "update",
+          step: "judul setelah edit",
+        },
+        titleError
+      );
+    }
+  }
 
   // ---------- simpan pesan pengguna ----------
   const { error: userMsgError } = await supabase.from("ai_messages").insert({

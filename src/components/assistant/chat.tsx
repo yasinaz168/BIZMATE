@@ -8,6 +8,7 @@ import {
   CircleCheck,
   CircleAlert,
   Loader2,
+  Pencil,
   Send,
   TriangleAlert,
   SquarePen,
@@ -138,6 +139,10 @@ export function AssistantChat({
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Pesan user yang sedang dibuka untuk diedit lalu dikirim ulang. */
+  const [editing, setEditing] = useState<{ id: string; draft: string } | null>(
+    null
+  );
 
   const handleTranscript = (text: string) => setInput(text);
 
@@ -190,17 +195,37 @@ export function AssistantChat({
     }).format(new Date());
   }, []);
 
-  async function send(rawText?: string) {
+  async function send(
+    rawText?: string,
+    options?: { editFromMessageId?: string }
+  ) {
     const text = (rawText ?? input).trim();
     if (!text || sending) return;
 
-    setInput("");
+    const editFromMessageId = options?.editFromMessageId;
+    const cutIndex = editFromMessageId
+      ? messages.findIndex((m) => m.id === editFromMessageId)
+      : -1;
+    if (editFromMessageId && cutIndex < 0) return;
+
+    // Hanya id tersimpan (uuid) yang dikirim ke server. Pesan gagal
+    // (id sementara) cukup diganti di layar lalu dikirim sebagai pesan baru.
+    const persistedEdit =
+      editFromMessageId && PERSISTED_MESSAGE_ID.test(editFromMessageId)
+        ? editFromMessageId
+        : null;
+    const snapshot = messages;
+    const kept = cutIndex >= 0 ? messages.slice(0, cutIndex) : messages;
+
+    if (!editFromMessageId) setInput("");
+    setEditing(null);
     setError(null);
     setSaveState({ kind: "idle" });
+    setPreview(null);
     // tampilkan bubble user optimis, diganti dengan versi server setelahnya
     const tempId = `temp-${Date.now()}`;
-    setMessages((prev) => [
-      ...prev,
+    setMessages([
+      ...kept,
       { id: tempId, role: "user", content: text },
     ]);
     setSending(true);
@@ -209,18 +234,28 @@ export function AssistantChat({
       const response = await fetch("/api/assistant/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, conversationId }),
+        body: JSON.stringify({
+          message: text,
+          conversationId,
+          ...(persistedEdit ? { editFromMessageId: persistedEdit } : {}),
+        }),
       });
       const data = (await response.json()) as ChatApiResponseBody;
 
       if (!response.ok || data.error) {
         setError(data.error ?? "Gagal mengirim pesan. Coba lagi.");
-        // ganti pesan optimis agar tidak tampak "terkirim"
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === tempId ? { ...m, content: `${text} (gagal terkirim — coba ulang)` } : m
-          )
-        );
+        if (editFromMessageId) {
+          // kirim ulang gagal → kembalikan percakapan seperti semula
+          setMessages(snapshot);
+          setEditing({ id: editFromMessageId, draft: text });
+        } else {
+          // ganti pesan optimis agar tidak tampak "terkirim"
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === tempId ? { ...m, content: `${text} (gagal terkirim — coba ulang)` } : m
+            )
+          );
+        }
         return;
       }
 
@@ -243,6 +278,14 @@ export function AssistantChat({
           },
           ...prev,
         ]);
+      } else if (persistedEdit && cutIndex === 0 && respondedConversationId) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === respondedConversationId
+              ? { ...c, title: text.slice(0, 60) }
+              : c
+          )
+        );
       }
 
       // Status AI per respons (AI-R2) — hasil NYATA dari runAssistant
@@ -274,8 +317,13 @@ export function AssistantChat({
       }
     } catch {
       setError("Tidak bisa terhubung ke server. Periksa internetmu, lalu coba lagi.");
-      setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setInput(text);
+      if (editFromMessageId) {
+        setMessages(snapshot);
+        setEditing({ id: editFromMessageId, draft: text });
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setInput(text);
+      }
     } finally {
       setSending(false);
     }
@@ -362,6 +410,7 @@ export function AssistantChat({
     setSaveState({ kind: "idle" });
     setError(null);
     setInput("");
+    setEditing(null);
   }
 
   /**
@@ -480,11 +529,22 @@ export function AssistantChat({
 
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground shadow-sm">
-                {m.content}
-              </div>
-            </div>
+            <UserMessage
+              key={m.id}
+              message={m}
+              editing={editing?.id === m.id}
+              draft={editing?.id === m.id ? editing.draft : m.content}
+              disabled={sending}
+              onStartEdit={() =>
+                setEditing({ id: m.id, draft: editableUserText(m.content) })
+              }
+              onDraftChange={(draft) => setEditing({ id: m.id, draft })}
+              onCancel={() => setEditing(null)}
+              onResend={() => {
+                const draft = editing?.id === m.id ? editing.draft : m.content;
+                void send(draft, { editFromMessageId: m.id });
+              }}
+            />
           ) : (
             <AssistantBubble
               key={m.id}
@@ -603,9 +663,126 @@ export function AssistantChat({
         <AudioRecorder onTranscript={handleTranscript} />
       </form>
       <p className="text-center text-xs text-muted-foreground">
-        Asisten tidak akan menyimpan apa pun tanpa konfirmasimu. Angka di preview bisa kamu edit
-        langsung.
+        Asisten tidak akan menyimpan apa pun tanpa konfirmasimu. Pesan yang sudah terkirim bisa
+        diedit lalu dikirim ulang.
       </p>
+      </div>
+    </div>
+  );
+}
+
+const PERSISTED_MESSAGE_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Teks yang ditampilkan ulang di editor — buang penanda gagal kirim. */
+function editableUserText(content: string): string {
+  return content.replace(/ \(gagal terkirim — coba ulang\)$/, "");
+}
+
+/* ------------------------------------------------------------------ */
+/* Bubble pengguna — bisa diedit lalu dikirim ulang                    */
+/* ------------------------------------------------------------------ */
+
+function UserMessage({
+  message,
+  editing,
+  draft,
+  disabled,
+  onStartEdit,
+  onDraftChange,
+  onCancel,
+  onResend,
+}: {
+  message: ChatMessage;
+  editing: boolean;
+  draft: string;
+  disabled: boolean;
+  onStartEdit: () => void;
+  onDraftChange: (draft: string) => void;
+  onCancel: () => void;
+  onResend: () => void;
+}) {
+  if (editing) {
+    return (
+      <form
+        className="flex justify-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onResend();
+        }}
+      >
+        <div className="flex w-full max-w-[85%] flex-col items-end gap-2.5">
+          <div className="w-full rounded-xl border-2 border-primary/40 bg-surface p-3 shadow-md">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-primary-ink">
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Pesan
+            </div>
+            <Textarea
+              value={draft}
+              onChange={(e) => onDraftChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  onResend();
+                }
+                if (e.key === "Escape") onCancel();
+              }}
+              maxLength={1000}
+              rows={3}
+              disabled={disabled}
+              autoFocus
+              aria-label="Edit pesan"
+              className="min-h-[80px] resize-none"
+              placeholder="Edit pesanmu di sini..."
+            />
+            <p className="mt-1.5 text-[10px] text-muted-foreground">
+              Tekan Enter untuk kirim ulang, Shift+Enter untuk baris baru, Esc untuk batal
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onCancel}
+              disabled={disabled}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={disabled || draft.trim().length === 0}
+            >
+              {disabled ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              Kirim ulang
+            </Button>
+          </div>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <div className="group flex justify-end">
+      <div className="flex max-w-[85%] flex-col items-end gap-1.5">
+        <div className="rounded-2xl rounded-br-md bg-primary px-4 py-2.5 text-sm leading-relaxed text-primary-foreground shadow-sm">
+          {message.content}
+        </div>
+        <button
+          type="button"
+          onClick={onStartEdit}
+          disabled={disabled}
+          aria-label="Edit pesan"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary-ink opacity-0 transition-all hover:border-primary/40 hover:bg-primary/10 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+        >
+          <Pencil className="h-3 w-3" />
+          Edit & Kirim Ulang
+        </button>
       </div>
     </div>
   );
