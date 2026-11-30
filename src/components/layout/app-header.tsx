@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   ReceiptText,
   ShoppingCart,
+  ClipboardList,
   Bot,
   Package,
   BarChart3,
@@ -28,6 +29,7 @@ const PAGE_TITLES: Array<{ match: (p: string) => boolean; title: string }> = [
   { match: (p) => p === "/dashboard", title: "Dashboard" },
   // route Kasir (P5.3) — dulu jatuh ke fallback "Dashboard"
   { match: (p) => p === "/kasir" || p.startsWith("/kasir/"), title: "Kasir" },
+  { match: (p) => p.startsWith("/pesanan"), title: "Pesanan" },
   { match: (p) => p.startsWith("/transaksi/baru"), title: "Tambah Transaksi" },
   { match: (p) => p.startsWith("/transaksi"), title: "Transaksi" },
   { match: (p) => p.startsWith("/assistant"), title: "AI Assistant" },
@@ -40,6 +42,7 @@ const DRAWER_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { label: "Transaksi", href: "/transaksi", icon: ReceiptText },
   { label: "Kasir", href: "/kasir", icon: ShoppingCart },
+  { label: "Pesanan", href: "/pesanan", icon: ClipboardList },
   { label: "AI Assistant", href: "/assistant", icon: Bot },
   { label: "Produk", href: "/produk", icon: Package },
   { label: "Laporan", href: "/laporan", icon: BarChart3 },

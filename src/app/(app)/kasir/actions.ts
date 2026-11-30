@@ -230,7 +230,7 @@ export async function createSaleAction(
     p_items: parsed.data.items,
     p_notes: parsed.data.notes,
     // p_discount hanya dikirim bila ada potongan → checkout tanpa diskon
-    // tetap kompatibel dengan database yang belum menjalankan migration 00008.
+    // tetap kompatibel dengan database yang belum menjalankan migration 00010.
     ...(parsed.data.discount > 0 ? { p_discount: parsed.data.discount } : {}),
   };
 

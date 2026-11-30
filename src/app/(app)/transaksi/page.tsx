@@ -251,6 +251,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
               <option value="">Semua sumber</option>
               <option value="pos">POS</option>
               <option value="ai_chat">AI Chat</option>
+              <option value="ai_order">Pesanan AI</option>
               <option value="receipt_scan">Nota</option>
               <option value="manual">Manual</option>
             </Select>

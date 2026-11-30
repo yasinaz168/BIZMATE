@@ -1,5 +1,5 @@
 -- =====================================================================
--- BIZMATE — MIGRATION 00008
+-- BIZMATE — MIGRATION 00010
 -- POS Profesional: diskon, HPP (modal) snapshot, pembatalan (void) atomik
 -- =====================================================================
 --

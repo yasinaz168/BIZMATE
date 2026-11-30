@@ -392,7 +392,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Sear
         <Kpi label="Rata-rata per Penjualan" value={formatIDR(report.averageIncome)} icon={Tag} tone="neutral" />
         <Kpi label="Total Diskon Diberikan" value={formatIDR(report.discountTotal)} icon={Percent} tone="neutral">
           {!current.hasDiscountColumn && (
-            <span className="text-[11px] text-muted-foreground">Aktif setelah migration 00008</span>
+            <span className="text-[11px] text-muted-foreground">Aktif setelah migration 00010</span>
           )}
         </Kpi>
         <Kpi
@@ -404,7 +404,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Sear
             {profit.grossProfit === null
               ? itemsRes.hasCostColumn
                 ? "Isi harga modal produk"
-                : "Aktif setelah migration 00008"
+                : "Aktif setelah migration 00010"
               : `Margin ${profit.marginPct ?? 0}% · modal terisi ${profit.coveragePct}%`}
           </span>
         </Kpi>

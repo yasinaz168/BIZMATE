@@ -161,7 +161,7 @@ export interface ReportItem {
   quantity: number;
   /** subtotal baris (sebelum diskon transaksi) */
   total: number;
-  /** modal per unit saat terjual (snapshot, migration 00008); null = belum diisi */
+  /** modal per unit saat terjual (snapshot, migration 00010); null = belum diisi */
   unit_cost: number | null;
 }
 

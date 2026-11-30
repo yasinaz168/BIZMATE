@@ -30,7 +30,7 @@ export interface CheckoutValidationResult {
 export const MAX_CHECKOUT_ITEMS = 100;
 /** Quantity maksimum — mengikuti kolom numeric(12,2) transactions/transaction_items */
 export const QUANTITY_MAX = 9999999999.99;
-/** Diskon maksimum — mengikuti kolom numeric(14,2) (migration 00008) */
+/** Diskon maksimum — mengikuti kolom numeric(14,2) (migration 00010) */
 export const DISCOUNT_MAX = 999999999999.99;
 /** Panjang catatan maksimal — mengikuti RPC create_sale */
 export const NOTES_MAX = 500;

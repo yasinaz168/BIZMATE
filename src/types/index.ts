@@ -98,12 +98,12 @@ export interface CheckoutInput {
   payment_method: PaymentMethod;
   items: CartItem[];
   notes: string | null;
-  /** potongan harga (Rp, >= 0) — migration 00008; 0 = tanpa diskon */
+  /** potongan harga (Rp, >= 0) — migration 00010; 0 = tanpa diskon */
   discount: number;
 }
 
 /**
- * Hasil RPC public.create_sale (migration 00005/00008) —
+ * Hasil RPC public.create_sale (migration 00005/00010) —
  * bentuk jsonb_build_object persis dari database:
  * { transaction_id, total, item_count, total_quantity, idempotent_replay }
  */

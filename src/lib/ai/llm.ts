@@ -160,8 +160,10 @@ export interface LlmResult {
 
 /** Buang code fence ```json ... ``` dan petik objek JSON pertama */
 function extractJson(raw: string): string | null {
-  const fence = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const body = fence ? fence[1] : raw;
+  // Model "thinking" (mis. qwen) menyisipkan <think>…</think> — dibuang dulu
+  const clean = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fence = clean.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fence ? fence[1] : clean;
   const start = body.indexOf("{");
   const end = body.lastIndexOf("}");
   if (start === -1 || end <= start) return null;

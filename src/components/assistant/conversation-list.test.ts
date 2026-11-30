@@ -45,8 +45,9 @@ describe("conversation-list — Percakapan Baru (P4.1)", () => {
     expect(chatSource).toContain("setConversationId(null);");
     expect(chatSource).toContain("setMessages([]);");
     // kirim TANPA conversationId lama → conversation baru via API yang ada
-    expect(chatSource).toContain(
-      "body: JSON.stringify({ message: text, conversationId }),"
+    // (body kini juga bisa memuat editFromMessageId untuk fitur edit & kirim ulang)
+    expect(chatSource).toMatch(
+      /body: JSON\.stringify\(\{\s*message: text,\s*conversationId,/
     );
   });
 

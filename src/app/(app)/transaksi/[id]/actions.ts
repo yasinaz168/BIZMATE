@@ -6,7 +6,7 @@ import { logDbError } from "@/lib/server-log";
 import { isValidUUID } from "@/lib/transactions/detail";
 
 /**
- * SERVER ACTION — Batalkan transaksi (void) via RPC void_sale (migration 00008).
+ * SERVER ACTION — Batalkan transaksi (void) via RPC void_sale (migration 00010).
  *
  * - Kepemilikan diverifikasi DI DATABASE (auth.uid() → bisnis pemanggil);
  *   action ini tidak pernah mengirim business_id.
@@ -64,7 +64,7 @@ export async function voidSaleAction(
       ok: false,
       error: known
         ? error.message
-        : "Gagal membatalkan transaksi. Pastikan migration 00008 sudah dijalankan, lalu coba lagi.",
+        : "Gagal membatalkan transaksi. Pastikan migration 00010 sudah dijalankan, lalu coba lagi.",
     };
   }
 

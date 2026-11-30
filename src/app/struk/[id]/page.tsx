@@ -38,7 +38,7 @@ export default async function StrukPage({ params }: { params: PageParams }) {
     .maybeSingle()) as { data: Record<string, unknown> | null; error: unknown };
 
   if (error) {
-    // Kolom discount belum ada (migration 00008 belum dijalankan) → baca tanpa diskon
+    // Kolom discount belum ada (migration 00010 belum dijalankan) → baca tanpa diskon
     const retry = await supabase
       .from("transactions")
       .select(baseColumns)

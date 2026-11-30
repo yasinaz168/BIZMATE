@@ -4,7 +4,7 @@ import type { ReportFilters, ReportItem, ReportRow } from "@/lib/reports";
 
 /**
  * Pengambilan data laporan (server). Tahan terhadap database yang BELUM
- * menjalankan migration 00008: kolom baru (discount, unit_cost) yang
+ * menjalankan migration 00010: kolom baru (discount, unit_cost) yang
  * hilang tidak merusak laporan — fitur terkait (laba kotor, diskon)
  * otomatis tidak ditampilkan.
  */
@@ -41,7 +41,7 @@ export async function fetchReportRows(
   let res = await run(`${base}, discount`);
   let hasDiscountColumn = true;
   if (res.error) {
-    // migration 00008 belum dijalankan → baca tanpa kolom diskon
+    // migration 00010 belum dijalankan → baca tanpa kolom diskon
     hasDiscountColumn = false;
     res = await run(base);
   }

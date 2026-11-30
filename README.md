@@ -67,7 +67,7 @@ Buka [http://localhost:3000](http://localhost:3000).
       (transaksi POS dikecualikan).
    7. `00007_conversation_management.sql` — hak tabel AI + kolom arsip.
 
-   8. `00008_pos_professional.sql` — **diskon**, **modal (HPP) tersimpan
+   10. `00010_pos_professional.sql` — **diskon**, **modal (HPP) tersimpan
       per item** untuk laba kotor, dan **pembatalan transaksi (`void_sale`)
       dengan stok kembali otomatis**. `create_sale` dibuat ulang (tambah
       parameter diskon). Tanpa migration ini aplikasi tetap jalan, tetapi

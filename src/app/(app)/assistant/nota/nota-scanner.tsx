@@ -1,331 +1,262 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
-import { CircleAlert, CircleCheck, FlaskConical, Loader2, ScanLine, Upload } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { useRouter } from "next/navigation";
+import { ScanLine, UploadCloud, Loader2, TriangleAlert, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import type { ReceiptOcrResult } from "@/lib/ocr/types";
-import { newAiRequestId } from "@/lib/ai/save-idempotency";
+import { cn } from "@/lib/utils";
+import { formatIDR } from "@/lib/format";
+import type { OcrField, ReceiptOcrResult } from "@/lib/ocr/types";
+import type { TransactionType, PaymentMethod } from "@/types";
 
 /**
- * UPLOAD FOTO NOTA (Tahap 5) — alur:
- * 1. Pilih foto → POST /api/assistant/nota (OCR di server, hanya DRAFT).
- * 2. Draft ditampilkan sebagai FORM yang bisa diedit. Field tak terbaca
- *    dibiarkan kosong — sistem tidak menebak.
- * 3. Simpan HANYA setelah pengguna menekan "Simpan" → /api/assistant/save
- *    (validasi ulang + total dihitung server, source "receipt_scan",
- *    idempotent lewat request_id).
+ * AI RECEIPT SCANNER — UI upload → draft review → simpan.
+ * Prinsip: OCR hanya menghasilkan DRAFT; user mengoreksi & mengonfirmasi
+ * sebelum POST /api/assistant/nota-save menulis transactions
+ * (source='receipt_scan'). request_id UUID dibuat per draft untuk
+ * idempotency — retry memakai UUID yang sama.
  */
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const ACCEPT = "image/jpeg,image/png,image/webp";
+type Phase = "idle" | "scanning" | "review" | "saving" | "saved" | "error";
 
-interface OcrResponse extends Pick<ReceiptOcrResult, "provider" | "simulation" | "rawText" | "draft" | "warnings"> {
-  ok: boolean;
-  error?: string;
-}
-
-interface FormState {
-  type: "income" | "expense";
+interface DraftForm {
+  type: TransactionType;
   title: string;
-  total: string;
-  date: string;
-  payment: string;
+  unitPrice: string;
+  transactedAt: string;
+  paymentMethod: PaymentMethod | "";
   notes: string;
 }
 
-function draftToForm(result: ReceiptOcrResult): FormState {
-  const { draft } = result;
-  const shop = draft.shop_name.value;
-  const itemNames = draft.items
-    .map((i) => i.name.value)
-    .filter((n): n is string => Boolean(n));
-  return {
-    type: "expense",
-    title: shop ? `Pembelian di ${shop}` : "",
-    total: draft.total.value !== null ? String(Math.round(draft.total.value)) : "",
-    date: draft.transacted_at.value ?? "",
-    payment: "",
-    notes: itemNames.length > 0 ? `Item: ${itemNames.join(", ")}`.slice(0, 500) : "",
-  };
+function fieldValue<T>(f: OcrField<T> | undefined): T | null {
+  return f && f.status !== "unread" ? f.value : null;
 }
 
 export function NotaScanner() {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const [result, setResult] = useState<OcrResponse | null>(null);
-  const [form, setForm] = useState<FormState | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
-  // request_id dibuat SEKALI per draf → klik ganda/retry tidak menggandakan transaksi
-  const [requestId, setRequestId] = useState(() => newAiRequestId());
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const requestIdRef = useRef<string>(crypto.randomUUID());
 
-  function reset() {
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(null);
-    setPreview(null);
-    setResult(null);
-    setForm(null);
-    setError(null);
-    setSaved(null);
-    setRequestId(newAiRequestId());
-    if (inputRef.current) inputRef.current.value = "";
-  }
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [error, setError] = useState<string>("");
+  const [result, setResult] = useState<ReceiptOcrResult | null>(null);
+  const [rawOpen, setRawOpen] = useState(false);
+  const [form, setForm] = useState<DraftForm>({
+    type: "expense",
+    title: "",
+    unitPrice: "",
+    transactedAt: "",
+    paymentMethod: "",
+    notes: "",
+  });
+  const [summary, setSummary] = useState("");
 
-  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const picked = e.target.files?.[0] ?? null;
-    setError(null);
-    setResult(null);
-    setForm(null);
-    setSaved(null);
-    if (!picked) return;
-    if (picked.size > MAX_BYTES) {
-      setError("Ukuran gambar melebihi 10 MB.");
-      return;
-    }
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(picked);
-    setPreview(URL.createObjectURL(picked));
-    setRequestId(newAiRequestId());
-  }
-
-  async function scan() {
+  async function onFile(file: File | undefined) {
     if (!file) return;
-    setScanning(true);
-    setError(null);
+    setPhase("scanning");
+    setError("");
+    setResult(null);
+    requestIdRef.current = crypto.randomUUID();
+    const fd = new FormData();
+    fd.append("image", file);
     try {
-      const body = new FormData();
-      body.append("image", file);
-      const res = await fetch("/api/assistant/nota", { method: "POST", body });
-      const json = (await res.json().catch(() => null)) as OcrResponse | null;
-      if (!res.ok || !json?.ok) {
-        setError(json?.error ?? "Gagal membaca nota. Silakan coba lagi.");
-        return;
-      }
+      const res = await fetch("/api/assistant/nota", { method: "POST", body: fd });
+      const json = (await res.json()) as ReceiptOcrResult & { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Gagal membaca nota.");
       setResult(json);
-      setForm(draftToForm(json));
-    } catch {
-      setError("Tidak dapat terhubung ke server. Periksa koneksi, lalu coba lagi.");
-    } finally {
-      setScanning(false);
+      const shop = fieldValue(json.draft.shop_name);
+      const total = fieldValue(json.draft.total);
+      const date = fieldValue(json.draft.transacted_at);
+      setForm({
+        type: "expense",
+        title: shop ?? "Belanja dari nota",
+        unitPrice: total !== null ? String(total) : "",
+        transactedAt: date ?? "",
+        paymentMethod: "",
+        notes: "",
+      });
+      setPhase("review");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal membaca nota.");
+      setPhase("error");
     }
   }
 
   async function save() {
-    if (!form) return;
-    setSaving(true);
-    setError(null);
-    const total = Number(form.total.replace(/[^\d.]/g, ""));
+    const price = Number(String(form.unitPrice).replace(/[^\d.,-]/g, "").replace(/\./g, "").replace(",", "."));
+    if (!form.title.trim()) return setError("Judul transaksi wajib diisi.");
+    if (!Number.isFinite(price) || price <= 0) return setError("Total harga wajib angka lebih dari 0.");
+    setPhase("saving");
+    setError("");
     try {
-      const res = await fetch("/api/assistant/save", {
+      const res = await fetch("/api/assistant/nota-save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          request_id: requestId,
-          source: "receipt_scan",
+          request_id: requestIdRef.current,
           transaction: {
             type: form.type,
-            title: form.title,
+            title: form.title.trim(),
             quantity: 1,
-            unit_price: total,
-            payment_method: form.payment || null,
-            transacted_at: form.date || null,
-            notes: form.notes,
+            unit_price: price,
+            payment_method: form.paymentMethod || null,
+            transacted_at: form.transactedAt || null,
+            notes: form.notes.trim() || "",
           },
         }),
       });
-      const json = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        summary?: string;
-        error?: string;
-        errors?: string[];
-      } | null;
-      if (!res.ok || !json?.ok) {
-        setError([json?.error, ...(json?.errors ?? [])].filter(Boolean).join(" ") || "Gagal menyimpan.");
-        return;
-      }
-      setSaved(json.summary ?? "Transaksi tersimpan.");
-    } catch {
-      setError("Tidak dapat terhubung ke server. Periksa koneksi, lalu coba lagi.");
-    } finally {
-      setSaving(false);
+      const json = (await res.json()) as { ok?: boolean; summary?: string; error?: string };
+      if (!res.ok || !json.ok) throw new Error(json.error ?? "Gagal menyimpan transaksi.");
+      setSummary(json.summary ?? "Transaksi tersimpan.");
+      setPhase("saved");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Gagal menyimpan transaksi.");
+      setPhase("review");
     }
   }
 
-  const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((f) => (f ? { ...f, [key]: value } : f));
-
-  if (saved) {
-    return (
-      <div className="rounded-2xl border border-primary/25 bg-primary/5 p-6">
-        <p className="flex items-center gap-2 text-sm font-semibold text-primary-ink">
-          <CircleCheck className="h-5 w-5" /> {saved}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={reset}>Scan nota lain</Button>
-          <Link href="/transaksi" className={buttonVariants({ variant: "outline" })}>
-            Lihat transaksi
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const set = <K extends keyof DraftForm>(k: K, v: DraftForm[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      {/* Kolom 1: unggah */}
-      <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
-        <div>
-          <h3 className="text-base font-semibold">1. Unggah foto nota</h3>
-          <p className="text-xs text-muted-foreground">JPG, PNG, atau WebP · maksimal 10 MB</p>
-        </div>
+    <div className="space-y-6">
+      <section>
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Scan Nota</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Upload foto nota belanja — AI membacanya menjadi draf transaksi.
+          Periksa & koreksi dulu sebelum menyimpan.
+        </p>
+      </section>
 
-        <label
-          htmlFor="nota-file"
-          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-background px-4 py-8 text-center hover:bg-muted/50"
-        >
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="Pratinjau nota" className="max-h-72 rounded-lg object-contain" />
-          ) : (
-            <>
-              <Upload className="h-7 w-7 text-muted-foreground" />
-              <span className="text-sm font-medium">Klik untuk memilih foto</span>
-            </>
-          )}
-        </label>
-        <input
-          id="nota-file"
-          ref={inputRef}
-          type="file"
-          accept={ACCEPT}
-          capture="environment"
-          className="sr-only"
-          onChange={onPick}
-        />
-
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={scan} disabled={!file || scanning}>
-            {scanning ? <Loader2 className="animate-spin" /> : <ScanLine />}
-            {scanning ? "Membaca nota…" : "Baca nota"}
+      {phase !== "review" && phase !== "saved" && (
+        <section className="rounded-2xl border border-dashed border-line bg-card p-8 text-center">
+          <ScanLine className="mx-auto h-10 w-10 text-primary" />
+          <p className="mt-3 text-sm font-medium">Pilih foto nota (JPG, PNG, atau WebP — maks 10 MB)</p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(e) => onFile(e.target.files?.[0])}
+          />
+          <Button className="mt-4" onClick={() => fileRef.current?.click()} disabled={phase === "scanning"}>
+            {phase === "scanning" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <UploadCloud className="mr-2 h-4 w-4" />}
+            {phase === "scanning" ? "Membaca nota…" : "Upload Foto Nota"}
           </Button>
-          {file && (
-            <Button variant="outline" onClick={reset} disabled={scanning || saving}>
-              Ganti foto
-            </Button>
-          )}
-        </div>
-      </div>
+          {phase === "scanning" && <p className="mt-3 text-xs text-muted-foreground">Ini bisa memakan waktu beberapa detik.</p>}
+        </section>
+      )}
 
-      {/* Kolom 2: periksa & simpan */}
-      <div className="space-y-4 rounded-2xl border border-line bg-surface p-5 shadow-card">
-        <div>
-          <h3 className="text-base font-semibold">2. Periksa & simpan</h3>
-          <p className="text-xs text-muted-foreground">
-            Kamu selalu bisa mengoreksi. Tidak ada yang tersimpan sebelum kamu menekan Simpan.
-          </p>
-        </div>
+      {phase === "error" && (
+        <section role="alert" className="flex items-start gap-2.5 rounded-2xl border border-expense/20 bg-expense/5 px-5 py-4 text-sm text-expense">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </section>
+      )}
 
-        {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-expense/5 px-4 py-3 text-sm text-expense">
-            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" /> {error}
-          </p>
-        )}
+      {result && phase !== "saved" && (
+        <section className="space-y-4 rounded-2xl border border-line bg-card p-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className={cn("rounded-full px-2.5 py-1 font-medium", result.simulation ? "bg-amber-100 text-amber-800" : "bg-primary/10 text-primary")}>
+              {result.simulation ? "MODE SIMULASI — bukan pembacaan nyata" : `Provider: ${result.provider}`}
+            </span>
+            {result.warnings.map((w, i) => (
+              <span key={i} className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground">{w}</span>
+            ))}
+          </div>
 
-        {!form || !result ? (
-          <p className="rounded-xl bg-muted/60 px-4 py-10 text-center text-sm text-muted-foreground">
-            Hasil bacaan nota akan muncul di sini.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {result.simulation && (
-              <p className="flex items-start gap-2 rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-                <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  <strong>MODE SIMULASI</strong> — ini data contoh, bukan hasil pembacaan foto
-                  sungguhan. Ganti semua isian dengan data nota aslimu sebelum menyimpan.
-                </span>
-              </p>
-            )}
-            {result.warnings
-              .filter((w) => !result.simulation || !/SIMULASI/i.test(w))
-              .map((w) => (
-                <p key={w} className="text-xs text-muted-foreground">
-                  • {w}
-                </p>
-              ))}
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="n-type">Jenis</Label>
-                <Select
-                  id="n-type"
-                  value={form.type}
-                  onChange={(e) => set("type", e.target.value as FormState["type"])}
-                >
-                  <option value="expense">Pengeluaran</option>
-                  <option value="income">Pemasukan</option>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="n-date">Tanggal</Label>
-                <Input id="n-date" type="date" value={form.date} onChange={(e) => set("date", e.target.value)} />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="n-title">Keterangan</Label>
-                <Input
-                  id="n-title"
-                  value={form.title}
-                  maxLength={160}
-                  placeholder="Mis. Pembelian bahan di Toko Makmur"
-                  onChange={(e) => set("title", e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="n-total">Total (Rp)</Label>
-                <Input
-                  id="n-total"
-                  inputMode="numeric"
-                  value={form.total}
-                  placeholder="Belum terbaca — isi manual"
-                  onChange={(e) => set("total", e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="n-pay">Metode bayar</Label>
-                <Select id="n-pay" value={form.payment} onChange={(e) => set("payment", e.target.value)}>
-                  <option value="">Tunai (default)</option>
-                  <option value="transfer">Transfer</option>
-                  <option value="qris">QRIS</option>
-                  <option value="ewallet">E-Wallet</option>
-                </Select>
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="n-notes">Catatan</Label>
-                <Textarea
-                  id="n-notes"
-                  rows={3}
-                  maxLength={500}
-                  value={form.notes}
-                  onChange={(e) => set("notes", e.target.value)}
-                />
-              </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-type">Jenis</Label>
+              <select
+                id="nota-type"
+                value={form.type}
+                onChange={(e) => set("type", e.target.value as TransactionType)}
+                className="w-full rounded-lg border border-line bg-background px-3 py-2 text-sm"
+              >
+                <option value="expense">Pengeluaran (belanja)</option>
+                <option value="income">Pemasukan (penjualan)</option>
+              </select>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-title">Keterangan</Label>
+              <Input id="nota-title" value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-total">Total (Rp)</Label>
+              <Input id="nota-total" inputMode="numeric" value={form.unitPrice} onChange={(e) => set("unitPrice", e.target.value)} placeholder="contoh: 75.000" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-date">Tanggal</Label>
+              <Input id="nota-date" type="date" value={form.transactedAt} onChange={(e) => set("transactedAt", e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="nota-pay">Metode bayar</Label>
+              <select
+                id="nota-pay"
+                value={form.paymentMethod}
+                onChange={(e) => set("paymentMethod", e.target.value as PaymentMethod | "")}
+                className="w-full rounded-lg border border-line bg-background px-3 py-2 text-sm"
+              >
+                <option value="">— pilih —</option>
+                <option value="cash">Tunai</option>
+                <option value="transfer">Transfer</option>
+                <option value="qris">QRIS</option>
+                <option value="ewallet">E-Wallet</option>
+              </select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="nota-notes">Catatan</Label>
+              <Input id="nota-notes" value={form.notes} onChange={(e) => set("notes", e.target.value)} maxLength={500} placeholder="Opsional" />
+            </div>
+          </div>
 
-            <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
-              {saving && <Loader2 className="animate-spin" />}
-              {saving ? "Menyimpan…" : "Simpan transaksi"}
+          {form.unitPrice && (
+            <p className="text-sm text-muted-foreground">
+              Total transaksi: <span className="font-semibold text-foreground">{formatIDR(Number(String(form.unitPrice).replace(/[^\d.,-]/g, "").replace(/\./g, "").replace(",", ".")) || 0)}</span>
+            </p>
+          )}
+
+          {error && (
+            <p role="alert" className="flex items-center gap-2 text-sm text-expense">
+              <TriangleAlert className="h-4 w-4" /> {error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={save} disabled={phase === "saving"}>
+              {phase === "saving" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Simpan Transaksi
+            </Button>
+            <Button variant="outline" onClick={() => { setPhase("idle"); setResult(null); setError(""); }}>
+              Scan Ulang
+            </Button>
+            <Button variant="ghost" onClick={() => setRawOpen((v) => !v)}>
+              {rawOpen ? "Sembunyikan teks mentah" : "Lihat teks mentah OCR"}
             </Button>
           </div>
-        )}
-      </div>
+
+          {rawOpen && (
+            <pre className="max-h-64 overflow-auto rounded-xl bg-muted p-4 text-xs whitespace-pre-wrap">{result.rawText || "(tidak ada teks terbaca)"}</pre>
+          )}
+        </section>
+      )}
+
+      {phase === "saved" && (
+        <section className="flex items-start gap-3 rounded-2xl border border-income/20 bg-income/5 px-5 py-4 text-sm">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-income" />
+          <div>
+            <p className="font-medium text-income">{summary}</p>
+            <p className="mt-1 text-muted-foreground">Tercatat sebagai transaksi dari pemindaian nota.</p>
+            <Button className="mt-3" variant="outline" size="sm" onClick={() => { setPhase("idle"); setResult(null); setSummary(""); setError(""); }}>
+              Scan Nota Lain
+            </Button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

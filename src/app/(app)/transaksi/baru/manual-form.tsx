@@ -20,6 +20,7 @@ import { getPaymentLabel } from "@/lib/format";
 import { formatIDR } from "@/lib/format";
 import { jakartaTodayISO } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { AudioRecorder } from "@/components/audio-recorder";
 import {
   MAX_MONEY,
   MAX_QUANTITY,
@@ -82,13 +83,16 @@ export function ManualTransactionForm() {
   const [type, setType] = useState<"income" | "expense">("income");
   const [quantityText, setQuantityText] = useState("");
   const [priceText, setPriceText] = useState("");
-  const [dateValue, setDateValue] = useState(""); // "yyyy-MM-dd" WIB — diisi setelah mount
+  const [dateValue, setDateValue] = useState("");
+  const [notes, setNotes] = useState("");
   // request_id idempotency (R2): dibuat SEKALI per sesi form memakai
   // crypto.randomUUID() — TETAP sama saat validasi/server/koneksi gagal
   // sehingga retry memakai kunci yang sama (pola lifecycle POS).
   const [requestId, setRequestId] = useState("");
   const navigatedRef = useRef(false);
-  const done = Boolean(state?.ok); // sukses (termasuk replay) → form dikunci
+  const done = Boolean(state?.ok);
+
+  const handleTranscript = (text: string) => setNotes(text);
 
   useEffect(() => {
     setDateValue(jakartaTodayISO());
@@ -270,11 +274,14 @@ export function ManualTransactionForm() {
         <Textarea
           id="notes"
           name="notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
           rows={3}
           maxLength={500}
           placeholder="Mis. dibayar di muka, kwitansi No. 12"
           disabled={pending || done}
         />
+        <AudioRecorder onTranscript={handleTranscript} />
       </div>
 
       {/* ---------- pratinjau total + aksi ---------- */}
