@@ -47,7 +47,18 @@ export function buildPreviewReply(tx: ValidatedTransaction, llmReply: string): s
 }
 
 /** Pesan jelas saat provider AI gagal — spesifik per penyebab, bukan kalimat generik berulang. */
-export function providerErrorReply(reason: string | undefined, httpStatus?: number): string {
+export function providerErrorReply(
+  reason: string | undefined,
+  httpStatus?: number,
+  providerCode?: string
+): string {
+  // Kesalahan konfigurasi server — beri petunjuk yang bisa langsung ditindak
+  if (providerCode === "model_not_found" || providerCode === "model_decommissioned" || httpStatus === 404) {
+    return "Model AI yang diatur di server tidak tersedia untuk akun API ini. Periksa nilai LLM_MODEL di pengaturan server (mis. Vercel → Environment Variables), lalu deploy ulang.";
+  }
+  if (providerCode === "invalid_api_key" || httpStatus === 401 || httpStatus === 403) {
+    return "API key AI ditolak oleh penyedia. Periksa LLM_API_KEY di pengaturan server (mis. Vercel → Environment Variables), lalu deploy ulang.";
+  }
   if (httpStatus === 429) {
     return "Layanan AI sedang melewati batas kuota pemakaian. Tunggu sekitar 1 menit, lalu kirim ulang pesanmu — pesan ini tidak tersimpan sebagai transaksi.";
   }

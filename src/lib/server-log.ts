@@ -126,6 +126,8 @@ export interface LlmEventInput {
    * network agar risiko biaya ganda terpantau aman di log.
    */
   billing_ambiguity?: "possible";
+  /** kode error provider yang aman (mis. model_not_found) — bukan pesan/body */
+  providerCode?: string;
 }
 
 /**
@@ -164,6 +166,7 @@ export function logLlmEvent(input: LlmEventInput): void {
     if (durationMs !== undefined) entry.duration_ms = durationMs;
     if (input.model) entry.model = sanitize(input.model, 60);
     if (attempt !== undefined) entry.attempt = attempt;
+    if (input.providerCode) entry.provider_code = sanitize(input.providerCode, 40);
     if (input.billing_ambiguity) {
       entry.billing_ambiguity = sanitize(input.billing_ambiguity, 20);
     }

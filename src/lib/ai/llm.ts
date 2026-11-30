@@ -243,6 +243,21 @@ export function recoverFailedGeneration(bodyText: string): string | null {
   }
 }
 
+/**
+ * Kode error provider yang AMAN dicatat/ditampilkan (mis. "model_not_found",
+ * "invalid_api_key"). Hanya token pendek [a-z0-9_.-] — pesan/body error
+ * lain TIDAK diambil.
+ */
+export function extractProviderErrorCode(bodyText: string): string | undefined {
+  try {
+    const err = (JSON.parse(bodyText) as { error?: { code?: unknown; type?: unknown } }).error;
+    const code = typeof err?.code === "string" ? err.code : typeof err?.type === "string" ? err.type : "";
+    return /^[a-z0-9_.-]{1,40}$/i.test(code) ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Baca body respons error dengan aman (mock/stream rusak → string kosong) */
 async function safeResponseText(res: Response): Promise<string> {
   try {
@@ -365,7 +380,8 @@ export async function runAssistant(
   const fallbackToSimulation = (
     status: "simulation" | "provider_error",
     reason: AiStatusReason,
-    httpStatus?: number
+    httpStatus?: number,
+    providerCode?: string
   ): LlmResult => {
     let parsed = parseSimulationWithHistory(history);
     const lastUser = [...history].reverse().find((m) => m.role === "user")?.content ?? "";
@@ -377,7 +393,7 @@ export async function runAssistant(
       parsed = {
         reply:
           status === "provider_error"
-            ? providerErrorReply(reason, httpStatus)
+            ? providerErrorReply(reason, httpStatus, providerCode)
             : SIMULATION_DATA_QUESTION_REPLY,
         action_type: "none",
         transaction: null,
@@ -389,7 +405,11 @@ export async function runAssistant(
     ) {
       // Kalimat generik "belum menangkap maksudnya" yang berulang tidak
       // membantu saat penyebabnya gangguan AI — jelaskan penyebab sebenarnya.
-      parsed = { reply: providerErrorReply(reason, httpStatus), action_type: "none", transaction: null };
+      parsed = {
+        reply: providerErrorReply(reason, httpStatus, providerCode),
+        action_type: "none",
+        transaction: null,
+      };
     }
 
     return {
@@ -487,10 +507,15 @@ export async function runAssistant(
         }),
       });
 
+      // Body error dibaca SEKALI (aman: gagal baca → ""). Dipakai untuk
+      // pemulihan tool_use_failed & kode error provider (mis. model_not_found).
+      const errorBody = response.ok ? "" : await safeResponseText(response);
+      const providerCode = response.ok ? undefined : extractProviderErrorCode(errorBody);
+
       if (!response.ok && toolkit && response.status === 400) {
         // Model menjawab langsung (tanpa butuh data) tetapi membungkus JSON
         // jawabannya sebagai tool call `json` → provider menolak. Pulihkan.
-        const recovered = recoverFailedGeneration(await safeResponseText(response));
+        const recovered = recoverFailedGeneration(errorBody);
         const parsedRecovered = recovered ? parseLlmJson(recovered) : null;
         if (parsedRecovered) {
           logLlmEvent({
@@ -525,13 +550,14 @@ export async function runAssistant(
           durationMs: durationMs(),
           model: config.model,
           attempt,
+          providerCode,
         });
 
         if (retryAllowed) {
           await sleep(retryAfterMs ?? backoffWithJitterMs());
           continue;
         }
-        return fallbackToSimulation("provider_error", reason, response.status);
+        return fallbackToSimulation("provider_error", reason, response.status, providerCode);
       }
 
       const payload = (await response.json()) as {

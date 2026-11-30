@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extractRupiahAmounts, findUngroundedAmounts } from "./grounding";
-import { runAssistant } from "./llm";
+import { extractProviderErrorCode, runAssistant } from "./llm";
 import { buildPreviewReply, looksLikeDataQuestion, providerErrorReply } from "./reply";
 import type { ValidatedTransaction } from "./types";
 
@@ -41,6 +41,39 @@ describe("providerErrorReply", () => {
       ["timeout", "network_error", "parse_error", "http_4xx"].map((r) => providerErrorReply(r))
     );
     expect(texts.size).toBe(4);
+  });
+});
+
+describe("kesalahan konfigurasi provider → petunjuk yang bisa ditindak", () => {
+  it("model_not_found / 404 → periksa LLM_MODEL; invalid_api_key / 401 → periksa LLM_API_KEY", () => {
+    expect(providerErrorReply("http_4xx", 404, "model_not_found")).toContain("LLM_MODEL");
+    expect(providerErrorReply("http_4xx", 401, "invalid_api_key")).toContain("LLM_API_KEY");
+    expect(providerErrorReply("http_4xx", 403)).toContain("LLM_API_KEY");
+  });
+  it("extractProviderErrorCode hanya mengambil token aman", () => {
+    expect(extractProviderErrorCode(JSON.stringify({ error: { code: "model_not_found", message: "rahasia" } }))).toBe(
+      "model_not_found"
+    );
+    expect(extractProviderErrorCode(JSON.stringify({ error: { code: "ada spasi & aneh!" } }))).toBeUndefined();
+    expect(extractProviderErrorCode("bukan json")).toBeUndefined();
+  });
+  it("runAssistant: 404 model_not_found → pesan LLM_MODEL (bukan generik), tercatat di log tanpa body", async () => {
+    vi.stubEnv("LLM_API_KEY", "test-key");
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 404,
+      headers: { get: () => null },
+      text: async () =>
+        JSON.stringify({ error: { code: "model_not_found", message: "The model `x` does not exist RAHASIA-BODY" } }),
+    } as unknown as Response);
+    const res = await runAssistant([{ role: "user", content: "halo" }], "Toko");
+    expect(res.parsed.reply).toContain("LLM_MODEL");
+    const logged = errSpy.mock.calls.map((c) => c.join(" ")).join("\n");
+    expect(logged).toContain("model_not_found");
+    expect(logged).not.toContain("RAHASIA-BODY");
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 });
 
