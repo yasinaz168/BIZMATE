@@ -2,6 +2,20 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-11-30 — Perbaikan AI Chat (pesan tidak nyambung) + integrasi data
+
+- **BUG KRITIS diperbaiki** (`/api/assistant/chat`): riwayat diambil dari DB *sebelum* pesan
+  pengguna disimpan, lalu dikirim ke LLM tanpa pesan terbaru → AI menjawab pesan SEBELUMNYA
+  (percakapan baru: tanpa pesan pengguna → sapaan generik / HTTP 400 pada model Qwen).
+  Kini pesan saat ini selalu ditambahkan di akhir riwayat. Tes regresi di `history.test.ts`.
+- AI Assistant terintegrasi data lewat tool-calling read-only (`src/lib/ai/tools.ts`):
+  ringkasan bisnis, laporan periode, daftar transaksi, pencarian produk + katalog di prompt.
+- Balasan deterministik server (`src/lib/ai/reply.ts`): preview transaksi, pesan error provider
+  spesifik (model/API key/kuota), pengecekan angka (`grounding.ts`), anti-pengulangan.
+- Laporan detail (filter, perbandingan periode, laba kotor, export CSV), struk digital,
+  diskon & pembatalan transaksi POS. Migration baru: `00010_pos_professional.sql`.
+- Kode error provider aman dicatat sebagai `provider_code` di log server.
+
 ## 2026-11-29 — Unified AI Processing Layer
 
 - **`POST /api/assistant/process`**: entrypoint tunggal untuk semua input AI —

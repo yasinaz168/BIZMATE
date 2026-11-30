@@ -93,13 +93,15 @@ describe("chat route — riwayat 14 pesan TERBARU (AI-R1)", () => {
     expect(res.status).toBe(200);
 
     const history = holder.history ?? [];
-    // hanya 14 pesan terbaru yang diteruskan (pesan-01 & pesan-02 terbuang)
-    expect(history).toHaveLength(14);
+    // 14 pesan riwayat terbaru + pesan pengguna SAAT INI di ujung (= 15)
+    expect(history).toHaveLength(15);
     expect(history.map((m) => m.content)).not.toContain("pesan-01");
     expect(history.map((m) => m.content)).not.toContain("pesan-02");
     // urutan KRONOLOGIS: lama → baru (pesan-03 paling awal, pesan-16 terbaru)
     expect(history[0].content).toBe("pesan-03");
     expect(history[13].content).toBe("pesan-16");
+    // pesan yang baru diketik pengguna selalu TERAKHIR (bug off-by-one dulu: hilang)
+    expect(history[14]).toEqual({ role: "user", content: "halo" });
     expect(holder.businessName).toBe("Toko");
   });
 
@@ -120,7 +122,27 @@ describe("chat route — riwayat 14 pesan TERBARU (AI-R1)", () => {
       "pesan-01",
       "pesan-02",
       "pesan-03",
+      "halo", // pesan pengguna saat ini
     ]);
+  });
+
+  it("REGRESI: percakapan BARU tetap mengirim pesan pengguna ke AI (bukan riwayat kosong)", async () => {
+    holder.client = makeMockSupabase([
+      businessOk,
+      { data: { id: "c-baru" }, error: null }, // insert percakapan baru
+      { data: [], error: null }, // riwayat kosong
+      insertOk,
+      assistantMsgOk,
+    ]);
+    await POST(
+      new Request("http://localhost/api/assistant/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: "rekap minggu ini" }),
+      })
+    );
+    // Dulu [] → AI hanya menerima prompt sistem (sapaan generik / error 400).
+    expect(holder.history).toEqual([{ role: "user", content: "rekap minggu ini" }]);
   });
 
   it("conversationId milik bisnis LAIN → tidak ada riwayat asing yang diteruskan", async () => {
@@ -144,7 +166,8 @@ describe("chat route — riwayat 14 pesan TERBARU (AI-R1)", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(holder.history).toEqual([]); // TANPA baris milik bisnis lain
+    // TANPA baris milik bisnis lain — hanya pesan pengguna saat ini
+    expect(holder.history).toEqual([{ role: "user", content: "halo" }]);
     // percakapan baru dibuat untuk bisnis sendiri
     expect(client.inserts[0]?.table).toBe("ai_conversations");
     expect(client.inserts[0]?.payload?.business_id).toBe("biz-1");

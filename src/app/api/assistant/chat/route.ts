@@ -271,8 +271,15 @@ Jawaban asisten sebelumnya: ${row.content}`
     return { role: row.role as "user" | "assistant", content };
   });
 
+  // PESAN PENGGUNA SAAT INI WAJIB ikut dikirim ke AI. Riwayat di atas diambil
+  // SEBELUM pesan ini disimpan (jadi tidak memuatnya) — tanpa baris ini AI
+  // hanya melihat pesan-pesan SEBELUMNYA: percakapan baru = tanpa pesan
+  // pengguna sama sekali (sapaan generik / error 400), percakapan lanjutan =
+  // menjawab pesan yang lalu (balasan "tidak nyambung").
+  history.push({ role: "user", content: message });
+
   // Pesan pertama percakapan yang diedit → judul daftar ikut teks baru.
-  if (editFromMessageId && history.length === 0) {
+  if (editFromMessageId && history.length === 1) {
     const { error: titleError } = await supabase
       .from("ai_conversations")
       .update({ title: message.slice(0, 60) })
