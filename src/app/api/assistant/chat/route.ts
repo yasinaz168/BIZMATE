@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { runAssistant } from "@/lib/ai/llm";
+import { createToolkit } from "@/lib/ai/tools";
+import { buildPreviewReply } from "@/lib/ai/reply";
+import { findUngroundedAmounts } from "@/lib/ai/grounding";
 import { validateTransaction } from "@/lib/ai/validate";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { logAppError, logDbError } from "@/lib/server-log";
@@ -174,7 +177,14 @@ Jawaban asisten sebelumnya: ${row.content}`
   let replyText = "";
 
   try {
-    const result = await runAssistant(history, business.name);
+    // Toolkit BACA-SAJA: klien Supabase milik pengguna (RLS) + business_id
+    // dari server → asisten bisa menjawab dari data nyata tanpa bisa
+    // mengubahnya (penyimpanan transaksi tetap lewat konfirmasi pengguna).
+    const result = await runAssistant(
+      history,
+      business.name,
+      createToolkit(supabase, business.id)
+    );
     simulationMode = result.simulationMode;
     // AI-R2: status TRI-STATE berasal dari hasil runAssistant
     // (bukan sekadar keberadaan API key) — simulation vs provider_error
@@ -193,6 +203,42 @@ Jawaban asisten sebelumnya: ${row.content}`
       result.parsed.transaction && !validated?.valid
         ? `Data transaksinya belum lengkap: ${validated?.errors.join(" ")} — tolong tuliskan lebih rinci ya.`
         : result.parsed.reply;
+
+    // Preview transaksi dari AI: ringkasan DETERMINISTIK buatan server —
+    // tegas bahwa BELUM tersimpan (LLM kadang menulis "sudah tercatat").
+    if (safeTransaction && !result.simulationMode) {
+      replyText = buildPreviewReply(safeTransaction, result.parsed.reply);
+    }
+
+    // Pengecekan angka: nominal Rupiah pada jawaban data harus berpijak pada
+    // hasil tool (atau pesan pengguna). Bila tidak → jangan tampilkan angka
+    // yang tak jelas asalnya.
+    if (result.toolData && !safeTransaction) {
+      const ungrounded = findUngroundedAmounts(replyText, [result.toolData, message]);
+      if (ungrounded.length > 0) {
+        logAppError("api/assistant/chat: angka jawaban tidak berpijak pada data", {
+          count: ungrounded.length,
+        });
+        replyText =
+          "Aku belum yakin dengan angka yang kuhitung untuk pertanyaan ini, jadi tidak kutampilkan. " +
+          "Lihat angka resminya di menu Laporan, atau tanyakan lagi dengan periode yang lebih spesifik (mis. \"omzet hari ini\").";
+      }
+    }
+
+    // Anti-pengulangan: jawaban identik dengan balasan sebelumnya hanya
+    // membingungkan — beri petunjuk konkret untuk maju.
+    const lastAssistant = (historyRows ?? []).find((r) => r.role === "assistant");
+    if (
+      !safeTransaction &&
+      lastAssistant &&
+      typeof lastAssistant.content === "string" &&
+      lastAssistant.content.trim() !== "" &&
+      lastAssistant.content.trim() === replyText.trim()
+    ) {
+      replyText +=
+        "\n\n(Jawabanku sama dengan sebelumnya.) Coba tulis lebih rinci — misalnya sebut produk, jumlah, dan harga — " +
+        "atau gunakan menu Kasir, Transaksi, atau Laporan.";
+    }
   } catch (error) {
     logAppError("api/assistant/chat: proses pesan", error);
     return NextResponse.json(

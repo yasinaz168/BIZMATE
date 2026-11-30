@@ -6,6 +6,15 @@ import type { NextConfig } from "next";
  */
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // Router Cache: halaman dinamis yang baru dikunjungi dipakai ulang dari
+    // memori browser selama 30 dtk (default Next 15 = 0), sehingga pindah
+    // menu terasa instan. Server action yang memanggil revalidatePath tetap
+    // meng-invalidasi cache ini, jadi data tidak basi setelah ada perubahan.
+    staleTimes: { dynamic: 30, static: 180 },
+    // Impor ikon per-modul → bundle lebih kecil & kompilasi dev lebih cepat.
+    optimizePackageImports: ["lucide-react", "recharts"],
+  },
 };
 
 export default nextConfig;

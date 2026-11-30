@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { isLLMConfigured } from "@/lib/ai/config";
 import type {
   AiTransaction,
@@ -37,20 +37,12 @@ export default async function AssistantPage({
 }: {
   searchParams: SearchParams;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, name")
-    .eq("owner_id", user.id)
-    .maybeSingle();
-
+  const business = await getCurrentBusiness();
   if (!business) redirect("/onboarding");
+  const supabase = await getSupabase();
 
   const params = await searchParams;
   const requestedRaw = params?.conversation;

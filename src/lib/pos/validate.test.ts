@@ -50,7 +50,21 @@ describe("validateCheckout — checkout valid", () => {
         { product_id: UUID_C, quantity: 1 },
       ],
       notes: "bungkus dua",
+      discount: 0,
     });
+  });
+
+  it("diskon: kosong → 0, angka valid dipertahankan, negatif/ngawur ditolak", () => {
+    const base = {
+      request_id: UUID_A,
+      payment_method: "cash",
+      items: [{ product_id: UUID_B, quantity: 1 }],
+    };
+    expect(validateCheckout({ ...base, discount: "" }).data?.discount).toBe(0);
+    expect(validateCheckout({ ...base, discount: "5000" }).data?.discount).toBe(5000);
+    expect(validateCheckout({ ...base, discount: "1.500,50" }).data?.discount).toBe(1500.5);
+    expect(validateCheckout({ ...base, discount: "-1" }).valid).toBe(false);
+    expect(validateCheckout({ ...base, discount: "abc" }).valid).toBe(false);
   });
 
   it("checkout minimal tanpa notes → notes null", () => {

@@ -18,6 +18,7 @@ const PROTECTED_PREFIXES = [
   "/dashboard",
   "/transaksi",
   "/kasir",
+  "/struk",
   "/assistant",
   "/produk",
   "/laporan",
@@ -54,15 +55,21 @@ export async function middleware(request: NextRequest) {
     }
   );
 
+  const pathname = request.nextUrl.pathname;
+  const isProtected = PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  const isAuthPage = AUTH_PAGES.includes(pathname);
+
+  // Halaman publik (landing, legal, callback) tidak butuh cek sesi —
+  // lewati round-trip ke Supabase agar terbuka lebih cepat.
+  if (!isProtected && !isAuthPage) {
+    return supabaseResponse;
+  }
+
   // getUser() selalu validasi token ke server Supabase
   // (bukan sekadar cek cookie ada)
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  const pathname = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
-  const isAuthPage = AUTH_PAGES.includes(pathname);
 
   // Belum login + halaman terlindungi → ke /login (simpan tujuan asal)
   if (isProtected && !user) {

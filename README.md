@@ -60,6 +60,19 @@ Buka [http://localhost:3000](http://localhost:3000).
       migrasi ini — berhenti dengan pesan jelas bila belum terpenuhi).
       Idempotent — aman dijalankan berulang.
 
+   4. `00004_grant_products_permissions.sql` — hak akses tabel `products`.
+   5. `00005_pos_setup.sql` — Kasir/POS: source `pos`, idempotency
+      `request_id`, RPC atomik `create_sale`.
+   6. `00006_transaction_mutation_setup.sql` — hak UPDATE/DELETE transaksi
+      (transaksi POS dikecualikan).
+   7. `00007_conversation_management.sql` — hak tabel AI + kolom arsip.
+
+   8. `00008_pos_professional.sql` — **diskon**, **modal (HPP) tersimpan
+      per item** untuk laba kotor, dan **pembatalan transaksi (`void_sale`)
+      dengan stok kembali otomatis**. `create_sale` dibuat ulang (tambah
+      parameter diskon). Tanpa migration ini aplikasi tetap jalan, tetapi
+      diskon, laba kotor, dan tombol Batalkan belum berfungsi.
+
    > Selalu buat **backup/snapshot database** sebelum menjalankan migration.
    > Semua migration bersifat *forward-only*; jika gagal di tengah,
    > `00002`/`00003` akan rollback bersih (dibungkus transaksi) dan aman
@@ -151,16 +164,61 @@ Aturan kredensial Google Cloud Vision (saat integrasi diaktifkan nanti):
 - [x] **Tahap 2** — Supabase: auth, SQL migration + RLS, onboarding,
       protected routes, profil bisnis, dashboard memakai data asli
       (data demo Tahap 1 dihapus)
-- [ ] **Tahap 3** — Produk & transaksi manual (CRUD)
+- [x] **Tahap 3** — Produk, Kasir (POS), & transaksi manual
 - [x] **Tahap 4** — AI Chat Transaction: chat Bahasa Indonesia → intent
       terstruktur (LLM kompatibel OpenAI via server; fallback **Mode
       Simulasi** berlabel saat `LLM_API_KEY` belum ada), validator server,
       preview yang bisa diedit, konfirmasi pengguna, simpan via
       `/api/assistant/save` (total dihitung server), dashboard ikut terupdate
-- [ ] **Tahap 5** — AI Receipt Scanner (OCR, mock mode berlabel)
-- [ ] **Tahap 6** — Laporan & grafik dari database
+- [x] **Tahap 5** — AI Receipt Scanner: upload foto → OCR (mock berlabel /
+      Google Vision) → draf yang bisa diedit → simpan (`receipt_scan`).
+      Penyusunan struktur nota otomatis untuk provider nyata masih manual.
+- [x] **Tahap 6** — Laporan: rentang 7/30 hari, bulan ini/lalu, grafik,
+      produk terlaris, metode bayar, export CSV
 - [ ] **Tahap 7** — AI Business Insights (LLM)
 - [ ] **Tahap 8** — Pengujian menyeluruh
+
+## Mengaktifkan LLM (AI Chat sungguhan)
+
+Tambahkan di `.env.local` (server-only, JANGAN diawali `NEXT_PUBLIC_`), lalu
+restart `npm run dev`:
+
+```
+LLM_API_KEY=isi_key_dari_provider
+LLM_API_BASE_URL=https://api.openai.com/v1   # atau Groq / OpenRouter
+LLM_MODEL=gpt-4o-mini
+```
+
+Tanpa `LLM_API_KEY` aplikasi memakai Mode Simulasi berlabel.
+
+### Integrasi AI Assistant ↔ data BIZMATE
+
+Asisten terhubung ke database lewat *tool calling* (`src/lib/ai/tools.ts`),
+**hanya membaca** dan memakai klien Supabase milik pengguna (RLS aktif,
+`business_id` dari server):
+
+| Tool | Fungsi |
+| ---- | ------ |
+| `get_business_overview` | penjualan hari ini/bulan ini, jumlah produk, stok menipis |
+| `get_sales_summary` | laporan periode: omzet, pengeluaran, perbandingan, laba kotor, produk terlaris, jam/hari tersibuk |
+| `list_transactions` | riwayat transaksi dengan filter |
+| `search_products` | harga, modal, stok produk |
+
+Katalog produk aktif juga disisipkan ke prompt sehingga mencatat penjualan
+tanpa menyebut harga otomatis memakai **harga katalog**. Menyimpan transaksi
+tetap lewat preview → konfirmasi pengguna → `/api/assistant/save`.
+
+> Model gratis Groq dibatasi ±8.000 token/menit. Bila terlampaui, chat jatuh
+> ke Mode Simulasi berlabel sementara waktu.
+
+## Performa Navigasi
+
+- `loading.tsx` di area aplikasi → skeleton muncul seketika saat menu diklik.
+- Sesi & bisnis di-cache per-request (`src/lib/supabase/session.ts`) →
+  tidak ada query ganda antara layout dan halaman.
+- Router Cache 30 dtk (`staleTimes`) dan dev server `--turbopack`.
+- Kecepatan sebenarnya diukur dengan `npm run build && npm start` (mode dev
+  selalu lebih lambat karena kompilasi per halaman).
 
 ## Environment Variables
 

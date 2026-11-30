@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import {
@@ -10,13 +11,14 @@ import {
   Minus,
   Package,
   Plus,
+  Printer,
   Search,
   ShoppingCart,
   Trash2,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -85,6 +87,7 @@ export function PosClient({ products }: { products: Product[] }) {
   // ---- pembayaran ----
   const [payment, setPayment] = useState<PaymentMethod>("cash");
   const [notes, setNotes] = useState("");
+  const [discountInput, setDiscountInput] = useState("");
   const [confirming, setConfirming] = useState(false);
 
   // ---- katalog ----
@@ -111,6 +114,7 @@ export function PosClient({ products }: { products: Product[] }) {
     setRequestId(outcome.requestId);
     setConfirming(false);
     setNotes(""); // catatan milik transaksi yang sudah selesai
+    setDiscountInput("");
     setReceipt({
       sale: actionState.sale,
       paymentLabel: paymentLabel(payment),
@@ -120,6 +124,14 @@ export function PosClient({ products }: { products: Product[] }) {
   }, [actionState]);
 
   const summary = useMemo(() => sumSale(lines), [lines]);
+
+  // Diskon (Rp) — hanya tampilan; server memvalidasi & menghitung ulang.
+  const discount = useMemo(() => {
+    const n = Number(discountInput.replace(/[^\d]/g, ""));
+    return Number.isFinite(n) ? n : 0;
+  }, [discountInput]);
+  const discountTooBig = discount > summary.total;
+  const netTotal = Math.max(0, summary.total - (discountTooBig ? 0 : discount));
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -135,7 +147,7 @@ export function PosClient({ products }: { products: Product[] }) {
   }
 
   function handleCheckoutClick() {
-    if (lines.length === 0) return;
+    if (lines.length === 0 || discountTooBig) return;
     setConfirming(true);
   }
 
@@ -199,6 +211,14 @@ export function PosClient({ products }: { products: Product[] }) {
                 {receipt.sale.transaction_id}
               </dd>
             </div>
+            {!!receipt.sale.discount && receipt.sale.discount > 0 && (
+              <div className="flex items-center justify-between">
+                <dt className="text-muted-foreground">Diskon</dt>
+                <dd className="tabular-nums text-expense">
+                  − {formatIDR(receipt.sale.discount)}
+                </dd>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <dt className="text-muted-foreground">Total pembayaran</dt>
               <dd className="font-semibold tabular-nums text-foreground">
@@ -222,7 +242,15 @@ export function PosClient({ products }: { products: Product[] }) {
             </div>
           </dl>
 
-          <div className="mt-3 flex justify-end">
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <Link
+              href={`/struk/${receipt.sale.transaction_id}`}
+              target="_blank"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Printer />
+              Struk / Cetak
+            </Link>
             <Button size="sm" onClick={() => setReceipt(null)} aria-label="Mulai penjualan baru">
               <Plus />
               Mulai Penjualan Baru
@@ -411,10 +439,22 @@ export function PosClient({ products }: { products: Product[] }) {
                   <span className="text-muted-foreground">Total kuantitas</span>
                   <span className="tabular-nums text-foreground">{summary.totalQuantity} unit</span>
                 </div>
+                {discount > 0 && !discountTooBig && (
+                  <>
+                    <div className="mt-1 flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Subtotal</span>
+                      <span className="tabular-nums text-foreground">{formatIDR(summary.total)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Diskon</span>
+                      <span className="tabular-nums text-expense">− {formatIDR(discount)}</span>
+                    </div>
+                  </>
+                )}
                 <div className="mt-1 flex items-center justify-between">
-                  <span className="text-sm font-medium text-muted-foreground">Total</span>
+                  <span className="text-sm font-medium text-muted-foreground">Total bayar</span>
                   <span className="text-lg font-bold tabular-nums text-primary-ink">
-                    {formatIDR(summary.total)}
+                    {formatIDR(netTotal)}
                   </span>
                 </div>
               </div>
@@ -438,6 +478,23 @@ export function PosClient({ products }: { products: Product[] }) {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
+                    <Label htmlFor="kasir-discount">Diskon (Rp, opsional)</Label>
+                    <Input
+                      id="kasir-discount"
+                      inputMode="numeric"
+                      value={discountInput}
+                      disabled={pending}
+                      onChange={(event) => setDiscountInput(event.target.value)}
+                      placeholder="0"
+                      aria-invalid={discountTooBig}
+                    />
+                    {discountTooBig && (
+                      <p role="alert" className="text-xs text-expense">
+                        Diskon tidak boleh melebihi total belanja.
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1.5">
                     <Label htmlFor="kasir-notes">Catatan (opsional)</Label>
                     <Textarea
                       id="kasir-notes"
@@ -458,6 +515,7 @@ export function PosClient({ products }: { products: Product[] }) {
                   <input type="hidden" name="request_id" value={requestId} />
                   <input type="hidden" name="payment_method" value={payment} />
                   <input type="hidden" name="notes" value={notes} />
+                  <input type="hidden" name="discount" value={discountTooBig ? 0 : discount} />
                   <input
                     type="hidden"
                     name="items"
@@ -489,7 +547,7 @@ export function PosClient({ products }: { products: Product[] }) {
                     <div className="flex items-center justify-between">
                       <dt className="text-muted-foreground">Total</dt>
                       <dd className="font-semibold tabular-nums text-foreground">
-                        {formatIDR(summary.total)}
+                        {formatIDR(netTotal)}
                       </dd>
                     </div>
                   </dl>

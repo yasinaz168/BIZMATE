@@ -8,7 +8,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { logDbError } from "@/lib/server-log";
 import { formatIDR, getPaymentLabel, getTypeLabel } from "@/lib/format";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -92,23 +92,17 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
   const params = await searchParams;
   const filters = parseTransactionsParams(params);
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
   }
 
   // business_id = hasil lookup server (pemilik user ini), BUKAN dari browser
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const business = await getCurrentBusiness();
   if (!business) {
     redirect("/onboarding");
   }
+  const supabase = await getSupabase();
 
   // ---------- daftar transaksi (pagination + count exact) ----------
   let list = (await openTransactionList(

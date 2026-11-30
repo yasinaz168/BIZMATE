@@ -43,7 +43,9 @@ describe("ComingSoon — kontras blok 'Rencana build'", () => {
     expect(source).toContain("Yang dibangun di {phase.toLowerCase()}:");
     expect(source).toContain("{item}");
     expect(source).toContain("Sementara itu:");
-    // dipakai oleh halaman /laporan dan /assistant/nota (keduanya dark)
+  });
+
+  it("/laporan dan /assistant/nota sudah fitur sungguhan (bukan placeholder lagi)", () => {
     const laporan = readFileSync(
       fileURLToPath(new URL("../../app/(app)/laporan/page.tsx", import.meta.url)),
       "utf8"
@@ -52,7 +54,8 @@ describe("ComingSoon — kontras blok 'Rencana build'", () => {
       fileURLToPath(new URL("../../app/(app)/assistant/nota/page.tsx", import.meta.url)),
       "utf8"
     );
-    expect(laporan).toContain("<ComingSoon");
-    expect(nota).toContain('tone="dark"');
+    expect(laporan).not.toContain("<ComingSoon");
+    expect(nota).not.toContain("<ComingSoon");
+    expect(nota).toContain("<NotaScanner");
   });
 });

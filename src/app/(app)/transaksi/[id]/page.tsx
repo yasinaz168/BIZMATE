@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { TransactionActions } from "./transaction-actions";
 import {
   classifyTransactionRow,
   detailSourceBadge,
@@ -288,6 +289,13 @@ export default async function TransaksiDetailPage({ params }: { params: PagePara
           </div>
         )}
       </section>
+
+      {/* ---------- aksi: struk & pembatalan ---------- */}
+      <TransactionActions
+        id={detail.id}
+        canVoid={detail.status !== "void"}
+        hasStockEffect={hasItems}
+      />
 
       {/* ---------- rincian item / ringkasan ---------- */}
       {itemsFailed ? (

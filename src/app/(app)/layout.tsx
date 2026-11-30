@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
 import { SetupNotice } from "@/components/setup-notice";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser } from "@/lib/supabase/session";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
 /**
@@ -24,23 +24,16 @@ export default async function AppLayout({
     return <SetupNotice />;
   }
 
-  const supabase = await createClient();
-
-  // getUser() memvalidasi token ke server Supabase (bukan sekadar cookie)
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getUser() memvalidasi token ke server Supabase (bukan sekadar cookie).
+  // Hasilnya di-cache per-request sehingga halaman anak tidak mengulang query.
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");
   }
 
   // Business profile wajib sudah dibuat di onboarding
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, name, category")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const business = await getCurrentBusiness();
 
   if (!business) {
     redirect("/onboarding");

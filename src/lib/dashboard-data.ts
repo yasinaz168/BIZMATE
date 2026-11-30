@@ -7,6 +7,7 @@ import {
   toJakartaDayISO,
   dayLabel,
 } from "@/lib/time";
+import { logDbError } from "@/lib/server-log";
 import type { SalesTrendPoint, TopProduct } from "@/types";
 
 /**
@@ -177,12 +178,21 @@ export async function fetchMonthRows(
     year: "numeric",
     month: "2-digit",
   }).format(new Date());
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("transactions")
     .select("type, title, quantity, total, transacted_at, status")
     .eq("business_id", businessId)
     // R1: draft & void tidak masuk insight (keputusan produk)
     .eq("status", "completed")
     .gte("transacted_at", new Date(`${monthISO}-01T00:00:00+07:00`).toISOString());
+  if (error) {
+    // Jangan diam-diam menampilkan "belum ada data" saat query gagal —
+    // catat aman di server; insight jatuh ke keadaan kosong tanpa crash.
+    logDbError(
+      { route: "dashboard-data", table: "transactions", op: "select", step: "insight bulan ini" },
+      error
+    );
+    return [];
+  }
   return (data ?? []) as MonthRow[];
 }

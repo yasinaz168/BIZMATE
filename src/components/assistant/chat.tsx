@@ -47,14 +47,6 @@ import type {
  *   AI sungguhan terhubang ketika LLM_API_KEY belum ada.
  */
 
-const EXAMPLE_PROMPTS = [
-  "Saya menjual 3 kaos seharga Rp75.000 per buah",
-  "Hari ini terjual 10 gelas es teh Rp5.000 tunai",
-  "Saya beli kopi 2 kg Rp180.000 transfer",
-  "Kemarin bayar air 50rb cash",
-  "Menjual 2 loyang brownies, total Rp110.000",
-];
-
 interface ChatApiResponseBody {
   reply?: string;
   transaction?: AiTransaction | null;
@@ -570,21 +562,6 @@ export function AssistantChat({
           />
         )}
         <div ref={endRef} />
-      </div>
-
-      {/* Contoh cepat */}
-      <div className="flex flex-wrap gap-2" aria-label="Contoh kalimat">
-        {EXAMPLE_PROMPTS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            disabled={sending}
-            onClick={() => send(p)}
-            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:text-primary-ink disabled:opacity-50"
-          >
-            {p}
-          </button>
-        ))}
       </div>
 
       {/* Input pesan */}

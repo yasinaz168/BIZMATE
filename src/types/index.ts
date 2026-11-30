@@ -98,16 +98,21 @@ export interface CheckoutInput {
   payment_method: PaymentMethod;
   items: CartItem[];
   notes: string | null;
+  /** potongan harga (Rp, >= 0) — migration 00008; 0 = tanpa diskon */
+  discount: number;
 }
 
 /**
- * Hasil RPC public.create_sale (migration 00005_pos_setup.sql) —
+ * Hasil RPC public.create_sale (migration 00005/00008) —
  * bentuk jsonb_build_object persis dari database:
  * { transaction_id, total, item_count, total_quantity, idempotent_replay }
  */
 export interface CreateSaleResult {
   transaction_id: string;
+  /** total BERSIH yang dibayar pelanggan (setelah diskon) */
   total: number;
+  /** potongan harga yang diterapkan (0 bila tanpa diskon) */
+  discount?: number;
   /** jumlah baris item tersimpan (setelah agregasi product_id) */
   item_count: number;
   /** jumlah seluruh unit terjual */

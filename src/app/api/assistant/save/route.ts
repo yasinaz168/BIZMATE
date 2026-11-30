@@ -50,6 +50,13 @@ import { formatIDR } from "@/lib/format";
 
 type BusinessId = string;
 
+/**
+ * Sumber yang boleh diminta klien — DIPUTUSKAN server lewat whitelist:
+ * nilai apa pun selain "receipt_scan" menjadi "ai_chat" (default lama).
+ * Dipakai halaman Upload Nota agar transaksi tercatat sebagai receipt_scan.
+ */
+type SaveSource = "ai_chat" | "receipt_scan";
+
 /** Kolom read-back pembandingan payload idempotency */
 const READBACK_COLUMNS =
   "id, source, type, title, quantity, unit_price, total, transacted_at, payment_method, notes";
@@ -85,7 +92,8 @@ async function verifyExistingSale(
   supabase: Awaited<ReturnType<typeof createClient>>,
   businessId: BusinessId,
   requestId: string,
-  incoming: AiPayloadComparable
+  incoming: AiPayloadComparable,
+  expectedSource: SaveSource = "ai_chat"
 ): Promise<ReplayVerdict> {
   const { data: existing, error: readError } = await supabase
     .from("transactions")
@@ -112,8 +120,8 @@ async function verifyExistingSale(
 
   const oldRow = existing as Record<string, unknown>;
 
-  // Replay hanya untuk sesama jalur ai_chat.
-  if (oldRow.source !== "ai_chat") {
+  // Replay hanya untuk sesama jalur (ai_chat / receipt_scan).
+  if (oldRow.source !== expectedSource) {
     return { kind: "mismatch" };
   }
 
@@ -154,7 +162,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     transaction?: unknown;
     request_id?: unknown;
+    source?: unknown;
   } | null;
+  const source: SaveSource = body?.source === "receipt_scan" ? "receipt_scan" : "ai_chat";
 
   // ---------- [mandat 1a] request_id (idempotency R2.4 — UUID wajib) ----------
   const requestId = normalizeAiRequestId(body?.request_id);
@@ -200,7 +210,8 @@ export async function POST(request: Request) {
       supabase,
       businessId,
       requestId.value,
-      incoming
+      incoming,
+      source
     );
     if (verdict.kind === "replay") {
       // [mandat 5] cocok → 200 replay:true, tanpa baris baru
@@ -236,7 +247,7 @@ export async function POST(request: Request) {
       total: tx.total, // dihitung server, bukan dari browser
       transacted_at: tx.transacted_at_iso,
       payment_method: tx.payment_method ?? "cash", // default form; tampil jelas di preview
-      source: "ai_chat",
+      source,
       status: "completed",
       notes: tx.notes || null,
       request_id: requestId.value,
@@ -263,7 +274,8 @@ export async function POST(request: Request) {
       supabase,
       businessId,
       requestId.value,
-      incoming
+      incoming,
+      source
     );
     if (verdict.kind === "replay") {
       // Replay: transaksi lama dikembalikan — TANPA revalidatePath (pola POS).

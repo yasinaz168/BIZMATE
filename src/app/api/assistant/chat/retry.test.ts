@@ -67,6 +67,7 @@ beforeEach(() => {
     conversationOk,
     { data: [], error: null }, // riwayat
     insertOk, // pesan user
+    { data: [], error: null }, // katalog produk untuk prompt (toolkit asisten)
     assistantMsgOk, // balasan assistant
   ]);
 });

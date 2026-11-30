@@ -11,6 +11,7 @@ import {
   Camera,
   CirclePlus,
   ChevronRight,
+  TriangleAlert,
 } from "lucide-react";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
@@ -18,11 +19,14 @@ import { TopProducts } from "@/components/dashboard/top-products";
 import { RecentTransactions } from "@/components/dashboard/recent-transactions";
 import { AiInsightCard } from "@/components/dashboard/ai-insight-card";
 import { formatIDR } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { getDashboardData, fetchMonthRows } from "@/lib/dashboard-data";
 import { buildAutoInsight } from "@/lib/insight";
 
 export const metadata = { title: "Dashboard" };
+
+/** Batas "stok menipis" (unit) — produk dengan stok ≤ nilai ini diberi peringatan */
+const LOW_STOCK_THRESHOLD = 5;
 
 /**
  * DASHBOARD — TAHAP 2
@@ -30,38 +34,50 @@ export const metadata = { title: "Dashboard" };
  * business pengguna (RLS aktif). Tidak ada lagi data demo.
  */
 export default async function DashboardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id, name")
-    .eq("owner_id", user.id)
-    .maybeSingle();
-
   // Layout sudah menjamin business ada — guard ini untuk TS & keamanan ganda
+  const business = await getCurrentBusiness();
   if (!business) redirect("/onboarding");
 
-  const data = await getDashboardData(supabase, business.id);
+  const supabase = await getSupabase();
 
-  // Greeting: nama pemilik dari profiles
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name")
-    .eq("id", user.id)
-    .maybeSingle();
+  // Tiga query independen dijalankan PARALEL (bukan berurutan) —
+  // memangkas waktu muat dashboard secara signifikan.
+  const [data, monthRows, profileRes, lowStockRes] = await Promise.all([
+    getDashboardData(supabase, business.id),
+    fetchMonthRows(supabase, business.id),
+    // Nama pemilik dari profiles
+    supabase.from("profiles").select("full_name").eq("id", user.id).maybeSingle(),
+    // Produk aktif yang stoknya menipis / habis (stok null = tidak dilacak)
+    supabase
+      .from("products")
+      .select("id, name, stock, unit")
+      .eq("business_id", business.id)
+      .eq("is_active", true)
+      .not("stock", "is", null)
+      .lte("stock", LOW_STOCK_THRESHOLD)
+      .order("stock", { ascending: true })
+      .limit(6),
+  ]);
+  const lowStock = (lowStockRes.data ?? []) as Array<{
+    id: string;
+    name: string;
+    stock: number | string;
+    unit: string | null;
+  }>;
 
-  const firstName = (profile?.full_name ?? "").split(" ")[0];
-  const greeting = firstName ? `Selamat datang kembali, ${firstName}!` : "Selamat datang kembali!";
-  const greetingSub = `${business.name} · ${dayLabelNow()}`;
+  const profile = profileRes.data;
+  // Judul = NAMA TOKO (toko bisa dipakai banyak kasir/karyawan, jadi bukan
+  // nama orang). Nama pemilik hanya tampil sebagai keterangan kecil.
+  const ownerName = (profile?.full_name ?? "").trim();
+  const greeting = business.name;
+  const greetingSub = ownerName
+    ? `Pemilik: ${ownerName} · ${dayLabelNow()}`
+    : dayLabelNow();
 
-  const insight = buildAutoInsight(
-    // ambil baris mentah yang sama sudah dipakai agregasi — query lagi ringan
-    await fetchMonthRows(supabase, business.id)
-  );
+  const insight = buildAutoInsight(monthRows);
   const monthLabelNow = new Intl.DateTimeFormat("id-ID", { month: "long" }).format(new Date());
 
   return (
@@ -74,6 +90,45 @@ export default async function DashboardPage() {
 
       {/* Empty state: belum ada transaksi sama sekali */}
       {data.hasNoTransactionAtAll && <FirstTransactionCard />}
+
+      {/* Peringatan stok menipis — mencegah kehabisan barang saat ramai */}
+      {lowStock.length > 0 && (
+        <section
+          aria-label="Stok menipis"
+          className="rounded-2xl border border-amber-300/60 bg-amber-50 p-5"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+              <TriangleAlert className="h-4 w-4" />
+              Stok menipis ({lowStock.length} produk)
+            </h2>
+            <Link href="/produk" className="text-sm font-medium text-amber-900 hover:underline">
+              Kelola stok
+            </Link>
+          </div>
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {lowStock.map((p) => {
+              const stock = Number(p.stock);
+              return (
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3.5 py-2 text-sm"
+                >
+                  <span className="truncate font-medium">{p.name}</span>
+                  <span
+                    className={
+                      "shrink-0 text-xs font-semibold tabular-nums " +
+                      (stock <= 0 ? "text-expense" : "text-amber-800")
+                    }
+                  >
+                    {stock <= 0 ? "Habis" : `Sisa ${stock}${p.unit ? ` ${p.unit}` : ""}`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* Statistik utama */}
       <section aria-label="Ringkasan bisnis" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -187,7 +242,7 @@ export default async function DashboardPage() {
           headline={insight.headline}
           bullets={insight.bullets}
           badge="Otomatis · dari data transaksimu"
-          note="Ringkasan dihitung langsung dari data transaksi (rule-based). Analisis AI penuh (LLM) aktif di Tahap 7."
+          note="Ringkasan dihitung langsung dari data transaksi (rule-based). Tanya AI Assistant untuk mencatat transaksi dengan bahasa sehari-hari."
         />
       </section>
     </div>

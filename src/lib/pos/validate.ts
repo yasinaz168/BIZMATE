@@ -30,6 +30,8 @@ export interface CheckoutValidationResult {
 export const MAX_CHECKOUT_ITEMS = 100;
 /** Quantity maksimum — mengikuti kolom numeric(12,2) transactions/transaction_items */
 export const QUANTITY_MAX = 9999999999.99;
+/** Diskon maksimum — mengikuti kolom numeric(14,2) (migration 00008) */
+export const DISCOUNT_MAX = 999999999999.99;
 /** Panjang catatan maksimal — mengikuti RPC create_sale */
 export const NOTES_MAX = 500;
 
@@ -186,6 +188,22 @@ export function validateCheckout(raw: unknown): CheckoutValidationResult {
     }
   }
 
+  // ---------- discount (opsional, Rp ≥ 0; kosong = 0) ----------
+  let discount = 0;
+  const rawDiscount = input.discount;
+  if (rawDiscount !== null && rawDiscount !== undefined && rawDiscount !== "") {
+    const parsed = parseQuantity(rawDiscount);
+    if (!Number.isFinite(parsed)) {
+      errors.push("Diskon harus berupa angka yang valid.");
+    } else if (parsed < 0) {
+      errors.push("Diskon tidak boleh negatif.");
+    } else if (parsed > DISCOUNT_MAX) {
+      errors.push("Diskon melebihi batas.");
+    } else {
+      discount = round2(parsed);
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors, data: null };
   }
@@ -198,6 +216,7 @@ export function validateCheckout(raw: unknown): CheckoutValidationResult {
       payment_method: rawPayment as PaymentMethod,
       items,
       notes,
+      discount,
     },
   };
 }

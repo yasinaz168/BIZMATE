@@ -122,6 +122,7 @@ const RPC_ERROR_PREFIXES = [
   "Produk tidak ditemukan",
   "Produk yang tidak aktif",
   "Stok ",
+  "Diskon",
 ] as const;
 
 const RPC_MESSAGE_MAX = 200;
@@ -214,6 +215,7 @@ export async function createSaleAction(
     payment_method: formData.get("payment_method"),
     items: parsedItems,
     notes: formData.get("notes"),
+    discount: formData.get("discount"),
   });
 
   if (!parsed.valid || !parsed.data) {
@@ -227,6 +229,9 @@ export async function createSaleAction(
     p_payment_method: parsed.data.payment_method,
     p_items: parsed.data.items,
     p_notes: parsed.data.notes,
+    // p_discount hanya dikirim bila ada potongan → checkout tanpa diskon
+    // tetap kompatibel dengan database yang belum menjalankan migration 00008.
+    ...(parsed.data.discount > 0 ? { p_discount: parsed.data.discount } : {}),
   };
 
   const { data: sale, error: rpcError } = await supabase.rpc(RPC_NAME, rpcArgs);

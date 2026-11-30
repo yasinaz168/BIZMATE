@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { CircleAlert, Package, PauseCircle, CircleCheck } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { logDbError } from "@/lib/server-log";
 import { StatCard } from "@/components/dashboard/stat-card";
 import type { Product } from "@/types";
@@ -40,23 +40,17 @@ function toProduct(row: Record<string, unknown>): Product {
 }
 
 export default async function ProdukPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
   }
 
   // business_id = hasil lookup server (pemilik user ini), BUKAN dari browser
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const business = await getCurrentBusiness();
   if (!business) {
     redirect("/onboarding");
   }
+  const supabase = await getSupabase();
 
   const { data: rows, error } = await supabase
     .from("products")
