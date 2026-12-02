@@ -344,14 +344,16 @@ async function resolveToolCalls(opts: {
     const remaining = deadline - Date.now();
     if (remaining < 3_000) return { ok: false, reason: "timeout" };
 
-    // Putaran terakhir: tanpa tools → model WAJIB memberi jawaban akhir.
+    // Putaran terakhir: tanpa tools + paksa JSON → model WAJIB memberi jawaban akhir sesuai kontrak.
     const lastRound = round === MAX_TOOL_ROUNDS;
     const res = await postChat(
       config,
       {
         ...baseBody,
         messages,
-        ...(lastRound ? {} : { tools: toolkit.specs, tool_choice: "auto" }),
+        ...(lastRound
+          ? { response_format: { type: "json_object" } }
+          : { tools: toolkit.specs, tool_choice: "auto" }),
       },
       Math.min(ATTEMPT_TIMEOUT_MS, remaining - 250)
     );
@@ -401,10 +403,12 @@ export async function runAssistant(
     } else if (
       status === "provider_error" &&
       parsed.action_type === "none" &&
-      /^Maaf, aku belum menangkap/.test(parsed.reply)
+      /^(Maaf, aku belum menangkap|Halo! Aku asisten|Sama-sama!|Saat ini aku berjalan)/.test(
+        parsed.reply
+      )
     ) {
-      // Kalimat generik "belum menangkap maksudnya" yang berulang tidak
-      // membantu saat penyebabnya gangguan AI — jelaskan penyebab sebenarnya.
+      // Kalimat generik / sapaan simulasi tidak membantu saat penyebabnya
+      // gangguan AI — jelaskan penyebab sebenarnya.
       parsed = {
         reply: providerErrorReply(reason, httpStatus, providerCode),
         action_type: "none",
@@ -500,10 +504,10 @@ export async function runAssistant(
           ...baseBody,
           messages,
           // Pertanyaan data → model WAJIB membaca data dulu (tool_choice
-          // "required"); tanpa ini model kadang membalas sapaan generik.
+          // "required"); tanpa toolkit, paksa format JSON langsung.
           ...(toolkit
             ? { tools: toolkit.specs, tool_choice: forceTool ? "required" : "auto" }
-            : {}),
+            : { response_format: { type: "json_object" } }),
         }),
       });
 

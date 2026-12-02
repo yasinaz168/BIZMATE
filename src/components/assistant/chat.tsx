@@ -54,6 +54,7 @@ interface ChatApiResponseBody {
   reply?: string;
   transaction?: AiTransaction | null;
   conversationId?: string;
+  userMessageId?: string;
   aiMessageId?: string;
   isNewConversation?: boolean;
   simulationMode?: boolean;
@@ -240,7 +241,9 @@ export function AssistantChat({
           ...(persistedEdit ? { editFromMessageId: persistedEdit } : {}),
         }),
       });
-      const data = (await response.json()) as ChatApiResponseBody;
+      const data = (await response
+        .json()
+        .catch(() => ({}))) as ChatApiResponseBody;
 
       if (!response.ok || data.error) {
         setError(data.error ?? "Gagal mengirim pesan. Coba lagi.");
@@ -295,7 +298,11 @@ export function AssistantChat({
       setAiStatusReason(data.aiStatusReason);
 
       setMessages((prev) => [
-        ...prev.map((m) => (m.id === tempId ? { ...m, content: text } : m)),
+        ...prev.map((m) =>
+          m.id === tempId
+            ? { ...m, id: data.userMessageId ?? tempId, content: text }
+            : m
+        ),
         {
           id: data.aiMessageId ?? `assistant-${Date.now()}`,
           role: "assistant",
@@ -346,7 +353,7 @@ export function AssistantChat({
           request_id: preview.requestId,
         }),
       });
-      const data = (await response.json()) as {
+      const data = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
         summary?: string;
         error?: string;

@@ -78,11 +78,15 @@ describe("kesalahan konfigurasi provider → petunjuk yang bisa ditindak", () =>
 });
 
 describe("looksLikeDataQuestion", () => {
-  it("mengenali pertanyaan data, bukan kalimat pencatatan", () => {
+  it("mengenali pertanyaan data, bukan kalimat pencatatan atau sapaan", () => {
     expect(looksLikeDataQuestion("Berapa omzet bulan ini?")).toBe(true);
     expect(looksLikeDataQuestion("stok apa yang habis")).toBe(true);
+    expect(looksLikeDataQuestion("berapa penjualan hari ini?")).toBe(true);
     expect(looksLikeDataQuestion("Tadi jual 2 kopi susu tunai")).toBe(false);
     expect(looksLikeDataQuestion("Saya beli gula 50rb")).toBe(false);
+    expect(looksLikeDataQuestion("halo?")).toBe(false);
+    expect(looksLikeDataQuestion("kamu bisa apa?")).toBe(false);
+    expect(looksLikeDataQuestion("maksudnya?")).toBe(false);
   });
 });
 

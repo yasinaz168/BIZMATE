@@ -412,4 +412,19 @@ describe("R2-QTY — quantity dari pesan awal TIDAK berubah", () => {
     expect(r.transaction?.quantity).toBe(100);
     expect(r.transaction?.unit_price).toBe(5000);
   });
+
+  it("sapaan, terima kasih, dan pertanyaan kemampuan dijawab natural (bukan error)", () => {
+    const greet = parseSimulation("halo");
+    expect(greet.action_type).toBe(NONE);
+    expect(greet.reply).toMatch(/halo/i);
+    expect(greet.reply).not.toMatch(/belum menangkap/i);
+
+    const thanks = parseSimulation("makasih");
+    expect(thanks.action_type).toBe(NONE);
+    expect(thanks.reply).toMatch(/sama-sama/i);
+
+    const help = parseSimulation("kamu bisa apa?");
+    expect(help.action_type).toBe(NONE);
+    expect(help.reply).toMatch(/Mode Simulasi/i);
+  });
 });

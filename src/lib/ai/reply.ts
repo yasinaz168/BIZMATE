@@ -79,12 +79,32 @@ export function providerErrorReply(
 export const SIMULATION_DATA_QUESTION_REPLY =
   "Mode Simulasi hanya bisa mencatat transaksi dari kalimat sederhana. Untuk pertanyaan tentang omzet, stok, atau laporan, aktifkan AI (isi LLM_API_KEY) — atau lihat langsung di menu Laporan dan Produk.";
 
-/** Apakah pesan terlihat seperti PERTANYAAN tentang data (bukan mencatat transaksi)? */
+/** Apakah pesan terlihat seperti PERTANYAAN tentang data bisnis (bukan sapaan/mencatat transaksi)? */
 export function looksLikeDataQuestion(text: string): boolean {
-  return (
-    /\?\s*$/.test(text.trim()) ||
-    /\b(berapa|bagaimana|gimana|kenapa|mengapa|apa saja|apa yang|omzet|untung|laba|rugi|stok|laporan|terlaris|tren|bandingkan|riwayat|kondisi|rekap|ringkasan)\b/i.test(
-      text
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+
+  // Pertanyaan tentang kemampuan bot ("kamu bisa apa?", "siapa kamu?") bukan query data DB
+  if (/\b(kamu\s+(siapa|bisa\s+apa)|bisa\s+bantu\s+apa|cara\s+pakai)\b/i.test(trimmed)) {
+    return false;
+  }
+
+  // Kata kunci metrik/laporan bisnis yang jelas mengarah ke data
+  if (
+    /\b(omzet|untung|laba|rugi|stok|laporan|terlaris|tren|bandingkan|riwayat|kondisi|rekap|ringkasan)\b/i.test(
+      trimmed
     )
-  );
+  ) {
+    return true;
+  }
+
+  // Kata tanya yang dipasangkan dengan konteks bisnis/waktu/transaksi
+  const hasQuestionWord =
+    /\b(berapa|bagaimana|gimana|apa saja|apa yang|ada berapa|mana)\b/i.test(trimmed);
+  const hasBusinessContext =
+    /\b(penjualan|pemasukan|pengeluaran|transaksi|produk|barang|bisnis|usaha|profit|kas|saldo|hari ini|kemarin|minggu ini|minggu lalu|bulan ini|bulan lalu)\b/i.test(
+      trimmed
+    );
+
+  return hasQuestionWord && hasBusinessContext;
 }

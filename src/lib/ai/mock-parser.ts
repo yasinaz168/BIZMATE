@@ -300,10 +300,47 @@ function askUnitVsTotal(qty: number | null, amount: number | null): ChatTransact
   };
 }
 
+/** Respon sopan untuk sapaan, terima kasih, dan pertanyaan bantuan saat Mode Simulasi */
+function conversationalFallback(text: string): ChatTransactionResponse | null {
+  const lower = text.trim().toLowerCase();
+  if (!lower) return null;
+
+  if (/^(?:halo|hai|hi|hello|hei|assalamualaikum|selamat\s+(?:pagi|siang|sore|malam)|pagi|siang|sore|malam|permisi)\b[!.,?\s]*$/i.test(lower)) {
+    return {
+      reply:
+        "Halo! Aku asisten Bizmate (Mode Simulasi). Ceritakan transaksi pemasukan atau pengeluaranmu, misalnya: \"Jual 3 kaos @ Rp75.000\" atau \"Beli gula 30rb\".",
+      action_type: "none",
+      transaction: null,
+    };
+  }
+
+  if (/^(?:terima\s*kasih|makasih|thanks|thank\s*you|tq|sip|oke|ok|siap|mantap)\b[!.,?\s]*$/i.test(lower)) {
+    return {
+      reply: "Sama-sama! Kalau ada transaksi lain yang mau dicatat, langsung tulis saja ya.",
+      action_type: "none",
+      transaction: null,
+    };
+  }
+
+  if (/\b(kamu\s+(siapa|bisa\s+apa)|bisa\s+bantu\s+apa|cara\s+pakai|bantuan|help)\b/i.test(lower)) {
+    return {
+      reply:
+        "Saat ini aku berjalan di Mode Simulasi (berbasis aturan Bahasa Indonesia). Aku bisa membantu menyusun draf transaksi pemasukan atau pengeluaran dari kalimatmu untuk kamu periksa sebelum disimpan. Untuk tanya-jawab omzet, stok, atau laporan, aktifkan AI (LLM_API_KEY) atau buka menu Laporan/Produk.",
+      action_type: "none",
+      transaction: null,
+    };
+  }
+
+  return null;
+}
+
 /** Parser utama Mode Simulasi */
 export function parseSimulation(text: string): ChatTransactionResponse {
   const type = classifyType(text);
   if (!type) {
+    const conversational = conversationalFallback(text);
+    if (conversational) return conversational;
+
     return {
       reply:
         "Maaf, aku belum menangkap maksudnya. Ceritakan pemasukan ATAU pengeluaran, misalnya:" +

@@ -262,14 +262,23 @@ export async function POST(request: Request) {
     .reverse()
     .slice(-14)
     .map((row) => {
-    const data = row.structured_data as { reply?: string } | null;
-    const content =
-      row.role === "assistant" && data?.reply
-        ? `[transaksi terkait]
-Jawaban asisten sebelumnya: ${row.content}`
-        : row.content;
-    return { role: row.role as "user" | "assistant", content };
-  });
+      const data = row.structured_data as {
+        transaction?: {
+          type?: string;
+          title?: string;
+          quantity?: number;
+          unit_price?: number;
+          payment_method?: string | null;
+          transacted_at?: string | null;
+        } | null;
+      } | null;
+      const tx = data?.transaction;
+      const content =
+        row.role === "assistant" && tx
+          ? `[draf transaksi: ${tx.type ?? ""} "${tx.title ?? ""}", qty=${tx.quantity ?? 1}, harga=${tx.unit_price ?? 0}, metode=${tx.payment_method ?? "belum"}, tgl=${tx.transacted_at ?? "hari ini"}]\n${row.content}`
+          : row.content;
+      return { role: row.role as "user" | "assistant", content };
+    });
 
   // PESAN PENGGUNA SAAT INI WAJIB ikut dikirim ke AI. Riwayat di atas diambil
   // SEBELUM pesan ini disimpan (jadi tidak memuatnya) — tanpa baris ini AI
@@ -298,11 +307,15 @@ Jawaban asisten sebelumnya: ${row.content}`
   }
 
   // ---------- simpan pesan pengguna ----------
-  const { error: userMsgError } = await supabase.from("ai_messages").insert({
-    conversation_id: conversationId,
-    role: "user",
-    content: message,
-  });
+  const { data: userMsg, error: userMsgError } = await supabase
+    .from("ai_messages")
+    .insert({
+      conversation_id: conversationId,
+      role: "user",
+      content: message,
+    })
+    .select("id")
+    .maybeSingle();
   if (userMsgError) {
     logDbError(
       {
@@ -442,6 +455,7 @@ Jawaban asisten sebelumnya: ${row.content}`
     reply: replyText,
     action_type: safeTransaction ? "transaction_ready" : "none",
     transaction: safeTransaction,
+    ...(userMsg?.id ? { userMessageId: userMsg.id } : {}),
     aiMessageId: assistantMsg.id,
     conversationId,
     isNewConversation,

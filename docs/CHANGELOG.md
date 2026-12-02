@@ -2,6 +2,23 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-02 — Perbaikan AI Chat Assistant (konteks riwayat, deteksi pertanyaan, JSON & edit pesan)
+
+- **Deteksi pertanyaan data (`src/lib/ai/reply.ts`)**: `looksLikeDataQuestion` tidak lagi menganggap
+  semua kalimat berakhiran `?` sebagai pertanyaan data database (mencegah sapaan seperti `"halo?"`
+  atau `"kamu bisa apa?"` memaksa `tool_choice: "required"` atau memicu pesan keterbatasan simulasi).
+- **Riwayat percakapan LLM (`src/app/api/assistant/chat/route.ts`)**: prefix `[transaksi terkait]`
+  hanya disematkan bila pesan asisten benar-benar memiliki `structured_data.transaction` (disertai
+  ringkasan drafnya), bukan untuk setiap pesan asisten biasa.
+- **Format JSON & Mode Simulasi (`src/lib/ai/llm.ts`, `src/lib/ai/mock-parser.ts`)**: menyertakan
+  `response_format: { type: "json_object" }` pada respons akhir tanpa tools agar provider tidak
+  membalas teks polos yang memicu `parse_error`, serta menambahkan balasan natural untuk sapaan,
+  terima kasih, dan pertanyaan bantuan di Mode Simulasi.
+- **Edit & Kirim Ulang pesan baru (`src/app/api/assistant/chat/route.ts`, `src/components/assistant/chat.tsx`)**:
+  `/api/assistant/chat` mengembalikan `userMessageId` sehingga ID pesan optimis di UI diperbarui
+  ke UUID DB dan bisa langsung diedit/hapus ulang tanpa reload halaman; parsing JSON respons
+  dibuat aman untuk error non-JSON.
+
 ## 2026-11-30 — Perbaikan AI Chat (pesan tidak nyambung) + integrasi data
 
 - **BUG KRITIS diperbaiki** (`/api/assistant/chat`): riwayat diambil dari DB *sebelum* pesan
