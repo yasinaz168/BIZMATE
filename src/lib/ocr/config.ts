@@ -66,8 +66,13 @@ export function isOcrConfigured(): boolean {
   );
 }
 
-/** Default model vision Groq (bisa diganti lewat OCR_VISION_MODEL) */
-export const DEFAULT_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+/**
+ * Default model vision Groq (bisa diganti lewat OCR_VISION_MODEL).
+ * Llama 4 Scout sudah dihapus Groq (HTTP 404, Des 2026) — Qwen 3.8 27B
+ * adalah model vision GA. Dalam JSON mode Groq memisahkan reasoning dari
+ * `content`, dan pada effort default model ini tidak bernalar.
+ */
+export const DEFAULT_VISION_MODEL = "qwen/qwen3.8-27b";
 
 /**
  * "llm-vision" aktif hanya bila DIPILIH eksplisit (OCR_PROVIDER=llm-vision)

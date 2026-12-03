@@ -2,6 +2,16 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-03 — Fix scan nota: model vision default diganti ke Qwen 3.8 27B
+
+- Gejala produksi: "Gagal memproses gambar nota". Log Vercel: Groq
+  menjawab HTTP 404 untuk `meta-llama/llama-4-scout-17b-16e-instruct`
+  — model sudah dihapus dari Groq.
+- `DEFAULT_VISION_MODEL` → `qwen/qwen3.8-27b` (satu-satunya model vision
+  GA di Groq). JSON mode tetap dipakai; Groq otomatis memisahkan
+  reasoning dari `content`, jadi parser tidak perlu diubah.
+- `OCR_VISION_MODEL` tetap bisa dipakai untuk override tanpa deploy kode.
+
 ## 2026-12-03 — Migration 00009 & 00010 dijalankan di produksi
 
 - Supabase produksi sebelumnya baru sampai 00008: diskon kasir, void,

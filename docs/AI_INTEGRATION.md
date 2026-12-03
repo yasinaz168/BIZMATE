@@ -197,7 +197,7 @@ saja — tidak pernah `NEXT_PUBLIC_`.
 | Env var | Peran |
 |---|---|
 | `OCR_PROVIDER` | `"mock"` (default), `"llm-vision"` (rekomendasi), atau `"google-vision"` |
-| `OCR_VISION_MODEL` | model vision untuk `llm-vision` (default `meta-llama/llama-4-scout-17b-16e-instruct`); memakai `LLM_API_KEY`/`LLM_API_BASE_URL` yang sama dengan chat |
+| `OCR_VISION_MODEL` | model vision untuk `llm-vision` (default `qwen/qwen3.8-27b`); memakai `LLM_API_KEY`/`LLM_API_BASE_URL` yang sama dengan chat |
 | `OCR_API_KEY` / `OCR_API_BASE_URL` | provider generik (opsional) |
 | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | isi JSON service account (server-only) |
 | `GOOGLE_APPLICATION_CREDENTIALS` | path file key JSON |

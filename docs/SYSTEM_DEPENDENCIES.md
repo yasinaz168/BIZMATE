@@ -64,7 +64,7 @@ upload ke `/api/assistant/nota`).
 | `UPSTASH_REDIS_REST_URL` | opsional | Redis REST URL |
 | `UPSTASH_REDIS_REST_TOKEN` | opsional | Redis REST token |
 | `OCR_PROVIDER` | opsional | `mock` (default) / `llm-vision` / `google-vision` |
-| `OCR_VISION_MODEL` | opsional | model vision untuk `llm-vision` (default `meta-llama/llama-4-scout-17b-16e-instruct`) |
+| `OCR_VISION_MODEL` | opsional | model vision untuk `llm-vision` (default `qwen/qwen3.8-27b`) |
 | `OCR_API_KEY` | opsional | key provider OCR generik |
 | `OCR_API_BASE_URL` | opsional | endpoint provider OCR |
 | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | opsional | isi JSON service account |
