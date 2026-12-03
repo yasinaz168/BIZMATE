@@ -118,13 +118,18 @@ OCR foto nota → draft terstruktur (TIDAK menyimpan transaksi).
 - **Validasi**: ukuran ≤ 10 MB (`MAX_OCR_IMAGE_BYTES`), MIME
   JPG/PNG/WebP, **magic bytes** otoritatif (jangan percaya
   Content-Type/nama file); declared MIME harus cocok dengan deteksi.
+- **Rate limit**: scope `ocr` (10/menit + 100/hari per user), dicek
+  sebelum provider dipanggil → 429 + `Retry-After`.
 - **Proses**: `registerServerOcrProviders()` → `recognizeReceiptImage`
-  → `structureReceipt` → `ReceiptOcrResult`.
+  → `structureReceipt` (llm-vision: `validateReceiptStructure`) →
+  `ReceiptOcrResult`.
 - **Response 200**: `{ provider, simulation, rawText, draft, warnings }`
   — `draft` = `ReceiptDraft` (shop_name, transacted_at, items[],
   total; tiap field `OcrField` {value,status}).
-- **Error**: 400 input tidak valid, 401 tanpa sesi, 503 provider tidak
-  tersedia, 500 kegagalan OCR (pesan dari `OcrProviderError`, aman).
+- **Error**: 400 input tidak valid (termasuk gambar > 3 MB untuk
+  llm-vision), 401 tanpa sesi, 413 > 10 MB, 429 rate limit, 502
+  provider OCR gagal (pesan generik), 500 kesalahan lain, 503 Supabase
+  belum dikonfigurasi.
 - **File**: `src/app/api/assistant/nota/route.ts`.
 
 ## Server Actions

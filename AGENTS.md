@@ -81,6 +81,7 @@ Semua dokumentasi ada di `docs/`:
 | `docs/SYSTEM_DEPENDENCIES.md` | Dependensi eksternal & env vars |
 | `docs/KNOWN_LIMITATIONS.md` | Keterbatasan & utang teknis |
 | `docs/CHANGELOG.md` | Riwayat perubahan penting |
+| `docs/USER_RESEARCH.md` | Ringkasan anonim riset/survei pengguna + implikasi prioritas |
 
 ## 6. Cara menginspeksi fungsionalitas yang ada
 

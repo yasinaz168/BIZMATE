@@ -1,6 +1,6 @@
 # DATABASE_SCHEMA.md — Skema Database Bizmate One
 
-Sumber kebenaran: `supabase/migrations/00001`–`00008` (PostgreSQL,
+Sumber kebenaran: `supabase/migrations/00001`–`00010` (PostgreSQL,
 dijalankan manual via Supabase SQL Editor secara berurutan).
 Semua migration dibungkus `begin; … commit;`, idempotent, dan
 fail-fast pada prasyarat.
@@ -61,8 +61,11 @@ erDiagram
         timestamptz transacted_at
         text payment_method "cash|transfer|qris|ewallet NULL"
         text notes "≤500"
-        text source "manual|ai_chat|receipt_scan|pos"
+        text source "manual|ai_chat|ai_order|receipt_scan|pos"
         text status "completed|draft|void"
+        numeric discount "(14,2) ≥0 default 0 (00010)"
+        timestamptz voided_at "NULL (00010)"
+        text void_reason "NULL, ≤300 (00010)"
         uuid request_id "idempotency, unique per business"
         timestamptz created_at
         timestamptz updated_at
@@ -75,6 +78,7 @@ erDiagram
         text product_name "snapshot 1..160"
         numeric quantity "(12,2) >0"
         numeric unit_price "(14,2) ≥0"
+        numeric unit_cost "(14,2) ≥0 NULL — snapshot HPP (00010)"
         numeric total "(14,2) ≥0"
         timestamptz created_at
     }
@@ -125,6 +129,15 @@ erDiagram
   `receipt_scan` (disiapkan, OCR belum menulis), `pos` (checkout kasir).
 - `status`: `completed` (default; SATU-SATUNYA yang masuk ringkasan
   keuangan), `draft`, `void`.
+- Migration 00010: `discount` (total = subtotal − diskon pada
+  `create_sale` yang dibuat ulang dengan parameter `p_discount`),
+  `voided_at`/`void_reason`, dan RPC `void_sale(p_transaction_id,
+  p_reason)` — SECURITY DEFINER (policy UPDATE POS ditutup di 00006),
+  verifikasi kepemilikan eksplisit via `auth.uid()`, `search_path`
+  kosong, EXECUTE hanya untuk `authenticated`; set `status='void'`,
+  kembalikan stok item atomik, idempotent.
+- `transaction_items.unit_cost` (00010): snapshot modal per unit saat
+  terjual (NULL = modal produk belum diisi / data lama).
 - `request_id` uuid NULL — idempotency key; **unique partial index**
   `transactions_business_request_uidx ON (business_id, request_id)
   WHERE request_id IS NOT NULL` (migration 00005).
@@ -178,6 +191,10 @@ erDiagram
   `ai_conversations_business_archived_idx`.
 - Migrasi 00007: GRANT authenticated (SELECT/INSERT/UPDATE) + **REVOKE
   dari anon & PUBLIC**.
+- Migrasi 00009: DELETE `ai_messages` dibuka (dibatasi RLS
+  `is_conversation_owner`) untuk fitur edit & kirim ulang — server
+  menghapus pesan + balasan setelahnya lalu menyimpan yang baru.
+  UPDATE tetap tidak di-grant.
 
 ## Functions & Triggers
 
@@ -188,7 +205,8 @@ erDiagram
 | `is_conversation_owner(conversation_uuid)` | `STABLE SECURITY DEFINER` | cek owner lewat conversation→business |
 | `handle_new_user()` | trigger pada `auth.users` AFTER INSERT | insert baris `profiles` |
 | `validate_transaction_item_business()` | trigger txn_items BEFORE I/U | validasi business_id konsisten |
-| `create_sale(business_uuid, method, items jsonb, notes text)` | `SECURITY INVOKER`, `search_path=''` | transaksi POS atomik: validasi produk milik bisnis, hitung total server-side, kurangi stok, insert transaction+items, dukung idempotent replay via `request_id` |
+| `create_sale(business_uuid, method, items jsonb, notes text)` | `SECURITY INVOKER`, `search_path=''` | transaksi POS atomik: validasi produk milik bisnis, hitung total server-side, kurangi stok, insert transaction+items, dukung idempotent replay via `request_id`; dibuat ulang di 00010 dengan `p_discount` + snapshot `unit_cost` |
+| `void_sale(p_transaction_id, p_reason)` | `SECURITY DEFINER`, `search_path=''` (00010) | batalkan transaksi milik pemanggil: `status='void'`, `voided_at`, `void_reason`, kembalikan stok atomik, idempotent |
 
 ## Row Level Security
 

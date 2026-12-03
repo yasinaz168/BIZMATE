@@ -2,6 +2,44 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-03 — Scan nota: foto → draf transaksi via Groq vision (`llm-vision`)
+
+- Provider OCR baru `llm-vision` (`src/lib/ocr/llm-vision.ts`): model
+  vision kompatibel OpenAI (default Groq
+  `meta-llama/llama-4-scout-17b-16e-instruct`, override
+  `OCR_VISION_MODEL`) membaca foto nota → transkripsi + struktur JSON.
+  Aktif bila `OCR_PROVIDER=llm-vision` + `LLM_API_KEY`; tanpa key → mock.
+- `validateReceiptStructure` (`validate-structure.ts`): anti angka
+  karangan — "read" hanya bila nilai ada di transkripsi; tidak cocok /
+  tidak konsisten / tanggal masa depan → "needs_review".
+- `/api/assistant/nota`: **rate limit baru scope `ocr`** (10/menit +
+  100/hari) — sebelumnya endpoint OCR tanpa rate limit.
+- UI scanner: foto dikecilkan di browser (≤1600px, JPEG 85%), tabel
+  item + tanda "perlu dicek", rincian item otomatis ke catatan.
+- Tidak ada migration DB. Tests baru: validate-structure, llm-vision,
+  draft-view, rate-limit route, register & structure (llm-vision).
+  `npm test` 739 lulus; `npm run build` sukses.
+- Deploy: set `OCR_PROVIDER=llm-vision` (dan bila perlu
+  `OCR_VISION_MODEL`) di Vercel; pastikan `LLM_API_BASE_URL` Groq.
+
+## 2026-12-03 — Sinkronisasi dokumentasi dengan kode + riset pengguna
+
+- **Tidak ada perubahan kode aplikasi** — dokumentasi saja.
+- Docs disinkronkan dengan migration 00009/00010 yang sudah ada di kode:
+  void transaksi (`void_sale`, detail transaksi), struk digital
+  `/struk/[id]`, diskon & snapshot HPP di kasir, DELETE `ai_messages`
+  untuk edit & kirim ulang (`FEATURES_DOCUMENTATION`, `KNOWN_LIMITATIONS`,
+  `PROJECT_CONTEXT`, `DATABASE_SCHEMA`).
+- `SYSTEM_ARCHITECTURE`: 8 tabel (bukan 7), daftar route sesuai kode
+  (`/pesanan`, `/struk/[id]`, legal `/kebijakan-privasi` &
+  `/ketentuan-layanan`, API lengkap); route marketing `/fitur`, `/harga`,
+  `/demo` dll. ditandai belum ada.
+- `PROJECT_CONTEXT`: status OCR diperbaiki (UI scanner sudah ada; yang
+  belum adalah draft terstruktur untuk Google Vision).
+- Baru: `docs/USER_RESEARCH.md` — ringkasan anonim survei IRIS (6 UMKM,
+  Kutai Timur) dan implikasi prioritas; celah baru dicatat: kategori
+  transaksi, pemisahan uang pribadi/usaha, halaman demo.
+
 ## 2026-12-02 — Perbaikan AI Chat Assistant (konteks riwayat, deteksi pertanyaan, JSON & edit pesan)
 
 - **Deteksi pertanyaan data (`src/lib/ai/reply.ts`)**: `looksLikeDataQuestion` tidak lagi menganggap

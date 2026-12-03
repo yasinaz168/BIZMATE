@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { formatIDR } from "@/lib/format";
-import type { OcrField, ReceiptOcrResult } from "@/lib/ocr/types";
+import type { ReceiptOcrResult } from "@/lib/ocr/types";
+import { buildItemsNote, needsReview, usableValue } from "@/lib/ocr/draft-view";
 import type { TransactionType, PaymentMethod } from "@/types";
 
 /**
@@ -30,8 +31,45 @@ interface DraftForm {
   notes: string;
 }
 
-function fieldValue<T>(f: OcrField<T> | undefined): T | null {
-  return f && f.status !== "unread" ? f.value : null;
+/** Sisi terpanjang foto setelah dikecilkan — cukup tajam untuk teks nota */
+const MAX_IMAGE_SIDE = 1600;
+
+/**
+ * Kecilkan foto di browser sebelum upload (JPEG ±85%). Foto HP 3–10 MB
+ * menjadi ±300–800 KB → di bawah batas model vision (3 MB) & batas body
+ * Vercel. Gagal (format tak didukung browser, dsb.) → kirim file asli;
+ * server tetap memvalidasi ukuran & format.
+ */
+async function shrinkImage(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= 1_500_000) {
+      bitmap.close();
+      return file;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], "nota.jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
+const REVIEW_CLASS = "border-amber-400 ring-1 ring-amber-300";
+
+function ReviewHint({ show }: { show: boolean }) {
+  if (!show) return null;
+  return <p className="text-xs text-amber-700">Perlu dicek — tidak cocok persis dengan teks nota.</p>;
 }
 
 export function NotaScanner() {
@@ -59,23 +97,29 @@ export function NotaScanner() {
     setError("");
     setResult(null);
     requestIdRef.current = crypto.randomUUID();
-    const fd = new FormData();
-    fd.append("image", file);
     try {
+      const fd = new FormData();
+      fd.append("image", await shrinkImage(file));
       const res = await fetch("/api/assistant/nota", { method: "POST", body: fd });
-      const json = (await res.json()) as ReceiptOcrResult & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "Gagal membaca nota.");
-      setResult(json);
-      const shop = fieldValue(json.draft.shop_name);
-      const total = fieldValue(json.draft.total);
-      const date = fieldValue(json.draft.transacted_at);
+      const json = (await res.json().catch(() => ({}))) as Partial<ReceiptOcrResult> & { error?: string };
+      if (!res.ok || !json.draft) {
+        throw new Error(
+          json.error ??
+            (res.status === 413 ? "Foto terlalu besar. Coba foto ulang dengan resolusi lebih kecil." : "Gagal membaca nota.")
+        );
+      }
+      const data = json as ReceiptOcrResult;
+      setResult(data);
+      const shop = usableValue(data.draft.shop_name);
+      const total = usableValue(data.draft.total);
+      const date = usableValue(data.draft.transacted_at);
       setForm({
         type: "expense",
-        title: shop ?? "Belanja dari nota",
+        title: shop ? `Belanja di ${shop}`.slice(0, 160) : "Belanja dari nota",
         unitPrice: total !== null ? String(total) : "",
         transactedAt: date ?? "",
         paymentMethod: "",
-        notes: "",
+        notes: data.simulation ? "" : buildItemsNote(data.draft.items),
       });
       setPhase("review");
     } catch (e) {
@@ -183,15 +227,37 @@ export function NotaScanner() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="nota-title">Keterangan</Label>
-              <Input id="nota-title" value={form.title} onChange={(e) => set("title", e.target.value)} maxLength={160} />
+              <Input
+                id="nota-title"
+                value={form.title}
+                onChange={(e) => set("title", e.target.value)}
+                maxLength={160}
+                className={cn(needsReview(result.draft.shop_name) && REVIEW_CLASS)}
+              />
+              <ReviewHint show={needsReview(result.draft.shop_name)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="nota-total">Total (Rp)</Label>
-              <Input id="nota-total" inputMode="numeric" value={form.unitPrice} onChange={(e) => set("unitPrice", e.target.value)} placeholder="contoh: 75.000" />
+              <Input
+                id="nota-total"
+                inputMode="numeric"
+                value={form.unitPrice}
+                onChange={(e) => set("unitPrice", e.target.value)}
+                placeholder="contoh: 75.000"
+                className={cn(needsReview(result.draft.total) && REVIEW_CLASS)}
+              />
+              <ReviewHint show={needsReview(result.draft.total)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="nota-date">Tanggal</Label>
-              <Input id="nota-date" type="date" value={form.transactedAt} onChange={(e) => set("transactedAt", e.target.value)} />
+              <Input
+                id="nota-date"
+                type="date"
+                value={form.transactedAt}
+                onChange={(e) => set("transactedAt", e.target.value)}
+                className={cn(needsReview(result.draft.transacted_at) && REVIEW_CLASS)}
+              />
+              <ReviewHint show={needsReview(result.draft.transacted_at)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="nota-pay">Metode bayar</Label>
@@ -213,6 +279,49 @@ export function NotaScanner() {
               <Input id="nota-notes" value={form.notes} onChange={(e) => set("notes", e.target.value)} maxLength={500} placeholder="Opsional" />
             </div>
           </div>
+
+          {!result.simulation && result.draft.items.length > 0 && (
+            <div className="overflow-x-auto rounded-xl border border-line">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Item terbaca</th>
+                    <th className="px-3 py-2 text-right font-medium">Qty</th>
+                    <th className="px-3 py-2 text-right font-medium">Harga</th>
+                    <th className="px-3 py-2 text-right font-medium">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.draft.items.map((it, i) => {
+                    const cell = (f: typeof it.total, money: boolean) => {
+                      const v = usableValue(f);
+                      return (
+                        <span className={cn(needsReview(f) && "rounded bg-amber-100 px-1 text-amber-800")}>
+                          {v === null ? "—" : money ? formatIDR(v) : String(v).replace(".", ",")}
+                        </span>
+                      );
+                    };
+                    return (
+                      <tr key={i} className="border-t border-line">
+                        <td className="px-3 py-2">
+                          <span className={cn(needsReview(it.name) && "rounded bg-amber-100 px-1 text-amber-800")}>
+                            {usableValue(it.name) ?? "—"}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-right">{cell(it.quantity, false)}</td>
+                        <td className="px-3 py-2 text-right">{cell(it.unit_price, true)}</td>
+                        <td className="px-3 py-2 text-right">{cell(it.total, true)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="border-t border-line px-3 py-2 text-xs text-muted-foreground">
+                Rincian item dicatat di kolom Catatan. Yang disimpan: satu transaksi sebesar Total.
+                Tanda kuning = perlu dicek.
+              </p>
+            </div>
+          )}
 
           {form.unitPrice && (
             <p className="text-sm text-muted-foreground">

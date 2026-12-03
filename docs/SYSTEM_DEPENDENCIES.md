@@ -31,14 +31,15 @@
 
 Tidak ada dependency untuk: state management global, form library,
 test E2E (Playwright/Cypress), ORM (Supabase-js langsung), image
-processing (upload diteruskan mentah ke provider OCR).
+processing server-side (foto dikecilkan di browser via canvas sebelum
+upload ke `/api/assistant/nota`).
 
 ## Layanan Eksternal
 
 | Layanan | Kapan Dipakai | Keterangan |
 |---|---|---|
 | **Supabase** | Selalu | Auth + PostgreSQL + RLS + RPC. Wajib. |
-| **LLM API** (OpenAI-compatible) | AI chat | Opsional — tanpa key → Mode Simulasi. |
+| **LLM API** (OpenAI-compatible) | AI chat, order, OCR `llm-vision` | Opsional — tanpa key → Mode Simulasi. OCR butuh model yang mendukung gambar. |
 | **Google Cloud Vision** | OCR provider `google-vision` | Opsional — butuh service account + billing. |
 | **Upstash Redis** | Rate limiting | Opsional — tanpa → fail-open (nonaktif). |
 | **Vercel** | Hosting | Deployment + env vars + logs. |
@@ -62,7 +63,8 @@ processing (upload diteruskan mentah ke provider OCR).
 | `LLM_MODEL` | opsional | default `gpt-4o-mini` |
 | `UPSTASH_REDIS_REST_URL` | opsional | Redis REST URL |
 | `UPSTASH_REDIS_REST_TOKEN` | opsional | Redis REST token |
-| `OCR_PROVIDER` | opsional | `mock` (default) / `google-vision` |
+| `OCR_PROVIDER` | opsional | `mock` (default) / `llm-vision` / `google-vision` |
+| `OCR_VISION_MODEL` | opsional | model vision untuk `llm-vision` (default `meta-llama/llama-4-scout-17b-16e-instruct`) |
 | `OCR_API_KEY` | opsional | key provider OCR generik |
 | `OCR_API_BASE_URL` | opsional | endpoint provider OCR |
 | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | opsional | isi JSON service account |

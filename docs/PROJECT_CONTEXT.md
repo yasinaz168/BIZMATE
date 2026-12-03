@@ -33,12 +33,20 @@ Status: ✅ VERIFIED (kode+test ada) · ◐ PARTIAL · ⏳ UI_ONLY/coming soon �
 | Produk: katalog CRUD + toggle aktif | ✅ | `produk/` + `lib/products/*` |
 | Kasir / POS checkout multi-item | ✅ | `kasir/` + RPC `create_sale` (migration 00005) |
 | AI Chat Assistant (transaksi via chat) | ✅ | `/api/assistant/chat` + `/save`; preview→konfirmasi→simpan |
-| AI Receipt Scanner (OCR) | ◐ | Backend lengkap (`/api/assistant/nota`, provider mock + Google Vision); UI upload belum ada |
+| Transaksi: void + struk digital, diskon & HPP di kasir | ✅ | RPC `void_sale` + `/struk/[id]` (migration 00010) |
+| AI Receipt Scanner (OCR) | ◐ | Provider `llm-vision` (Groq) menyusun draft terstruktur + cek silang anti-karangan; kode & test ✅, belum diuji dengan foto nota nyata di produksi |
 | Laporan (preset periode, grafik, top produk, export CSV) | ✅ | `/laporan` + `lib/reports/*` + `/api/reports/export` |
 | AI Business Insights (LLM) | ◐ | Insight rule-based sudah jalan; insight LLM belum diimplementasi |
 | Order Intelligence (pesan customer → order → konfirmasi → transaksi) | ✅ | `/pesanan` + tabel `orders` (00008) + `/api/assistant/orders`; konfirmasi → transaksi `source='ai_order'` |
 | Inventory masuk/keluar & notifikasi stok menipis | ❌ | Stok hanya terpotong via `create_sale`; tidak ada kartu stok |
 | WhatsApp Business API | ❌ | Di luar scope saat ini |
+
+## Validasi Pengguna
+
+Survei kebutuhan IRIS (6 UMKM, Kutai Timur, Des 2026) — ringkasan &
+prioritas di `docs/USER_RESEARCH.md`. Kebutuhan teratas: foto nota (6/6),
+catat via chat (5/6), kategori otomatis (5/6); kekhawatiran utama:
+keamanan data (3/6).
 
 ## Roadmap Historis (dari README.md)
 

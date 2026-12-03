@@ -1,5 +1,6 @@
-import { getGoogleCredentials, type OcrConfig } from "./config";
+import { getGoogleCredentials, getVisionConfig, isLlmVisionConfigured, type OcrConfig } from "./config";
 import { createGoogleVisionProvider } from "./google-vision";
+import { createLlmVisionProvider, LLM_VISION_PROVIDER_NAME } from "./llm-vision";
 import { mockOcrProvider } from "./mock";
 import { registerOcrProvider } from "./provider";
 import type { OcrProvider } from "./types";
@@ -50,5 +51,12 @@ export function registerServerOcrProviders(): void {
     // Auth/fetch dapat disuntikkan untuk pengujian; default memakai
     // google-auth-library + global fetch di server.
     return createGoogleVisionProvider(credentials);
+  });
+
+  // OCR_PROVIDER=llm-vision → model vision (Groq/OpenAI-compatible) yang
+  // memakai LLM_API_KEY. Tanpa key → Mock berlabel SIMULASI (jujur).
+  registerOcrProvider(LLM_VISION_PROVIDER_NAME, (): OcrProvider => {
+    if (!isLlmVisionConfigured()) return mockOcrProvider;
+    return createLlmVisionProvider(getVisionConfig());
   });
 }

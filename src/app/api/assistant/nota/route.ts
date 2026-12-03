@@ -11,6 +11,7 @@ import {
 import { validateImageUpload } from "@/lib/ocr/image-validate";
 import { structureReceipt } from "@/lib/ocr/structure";
 import { logAppError } from "@/lib/server-log";
+import { checkRateLimit } from "@/lib/rate-limit";
 import type { OcrImageInput } from "@/lib/ocr/types";
 
 /**
@@ -21,11 +22,15 @@ import type { OcrImageInput } from "@/lib/ocr/types";
  * 2. Terima file gambar (multipart form, field "image"/"file").
  * 3. Validasi SERVER-SIDE: ukuran (≤10 MB), MIME type (JPG/PNG/WebP),
  *    dan MAGIC BYTES (bukan sekadar nama file).
- * 4. registerServerOcrProviders() — registrasi provider eksplisit di server
+ * 4. Rate limit scope "ocr" (10/menit + 100/hari per user) — provider
+ *    OCR/vision berbayar per panggilan. Dicek SEBELUM membaca buffer.
+ * 5. registerServerOcrProviders() — registrasi provider eksplisit di server
  *    sebelum recognizeReceiptImage().
- * 5. OCR (Stage ini: Mock OCR — belum memanggil Google Vision).
- * 6. Susun draft (ReceiptOcrResult) — field tak terbaca = unread, TIDAK ditebak.
- * 7. Kembalikan DRAFT. API ini TIDAK PERNAH menyimpan transaksi/gambar ke DB.
+ * 6. OCR via provider terpilih (mock / google-vision / llm-vision).
+ * 7. Susun draft (ReceiptOcrResult) — field tak terbaca = unread, TIDAK
+ *    ditebak; hasil model vision divalidasi & dicek silang ke transkripsi
+ *    (validateReceiptStructure).
+ * 8. Kembalikan DRAFT. API ini TIDAK PERNAH menyimpan transaksi/gambar ke DB.
  *
  * Keamanan: kredensial/OCR hanya di server; respons tidak memuat kredensial
  * atau data internal. Error dicatat aman via logAppError.
@@ -100,6 +105,15 @@ export async function POST(request: Request) {
     );
   }
 
+  // ---------- rate limit (sebelum panggilan provider berbayar) ----------
+  const rate = await checkRateLimit("ocr", user.id);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak scan nota. Coba lagi dalam beberapa saat." },
+      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
+    );
+  }
+
   // ---------- validasi server (MIME + magic bytes) + proses OCR ----------
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -111,7 +125,7 @@ export async function POST(request: Request) {
     });
 
     // Registrasi provider OCR secara eksplisit di server SEBELUM dipakai.
-    // Stage ini: Mock OCR (tanpa kredensial Google → otomatis mock berlabel).
+    // Tanpa kredensial provider nyata → otomatis Mock OCR berlabel SIMULASI.
     registerServerOcrProviders();
 
     const raw = await recognizeReceiptImage(image);

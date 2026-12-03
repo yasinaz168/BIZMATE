@@ -196,7 +196,8 @@ saja — tidak pernah `NEXT_PUBLIC_`.
 
 | Env var | Peran |
 |---|---|
-| `OCR_PROVIDER` | `"mock"` (default) atau `"google-vision"` |
+| `OCR_PROVIDER` | `"mock"` (default), `"llm-vision"` (rekomendasi), atau `"google-vision"` |
+| `OCR_VISION_MODEL` | model vision untuk `llm-vision` (default `meta-llama/llama-4-scout-17b-16e-instruct`); memakai `LLM_API_KEY`/`LLM_API_BASE_URL` yang sama dengan chat |
 | `OCR_API_KEY` / `OCR_API_BASE_URL` | provider generik (opsional) |
 | `GOOGLE_APPLICATION_CREDENTIALS_JSON` | isi JSON service account (server-only) |
 | `GOOGLE_APPLICATION_CREDENTIALS` | path file key JSON |
@@ -222,26 +223,47 @@ browser. Kredensial divalidasi ketat (`type==="service_account"`,
   ["id","en"]`. Error disaring (`status`+`code` saja — tidak pernah
   `message`/`details` mentah). Return `rawText` + confidence rata-rata
   halaman (null bila tidak ada — tidak dikarang).
+- `llm-vision.ts`: provider nyata via model vision kompatibel OpenAI
+  (Groq). Satu panggilan `/chat/completions` dengan gambar (data URL
+  base64, JSON mode, `temperature: 0`) → `{ is_receipt, raw_text,
+  shop_name, date, items[], total }`. `rawText` = transkripsi model;
+  `structured` diteruskan MENTAH (tak terpercaya). Batas gambar 3 MB
+  (batas request base64 Groq ±4 MB); retry sekali untuk 429/5xx/jaringan;
+  gagal → `OcrProviderError` eksplisit (bukan data contoh).
+- `validate-structure.ts`: `validateReceiptStructure` — anti angka
+  karangan. Status `read` HANYA bila nilai ditemukan di transkripsi
+  (`amountsInText` mengenali format "25.000"/"1.250.000,00"); nilai yang
+  tidak ditemukan, qty×harga≠subtotal, jumlah item≠total, atau tanggal
+  masa depan → `needs_review`; kosong/tidak valid → `unread`. Maks 50 item.
+- `draft-view.ts`: helper UI — ringkasan item ke kolom catatan (≤500).
 - `register.ts`: `registerServerOcrProviders()` — google-vision tanpa
   kredensial → fallback mock (jujur); kredensial invalid → error
-  eksplisit (bukan fallback diam-diam).
+  eksplisit (bukan fallback diam-diam); `llm-vision` tanpa `LLM_API_KEY`
+  → mock berlabel.
 - `image-validate.ts`: validasi upload — ukuran, MIME, **magic bytes**
   (JPEG `FF D8 FF`, PNG `89 50…`, WebP `RIFF…WEBP`); declared MIME harus
   cocok deteksi.
 - `structure.ts`: `structureReceipt` — teks kosong → semua unread +
-  warning; mock → draft contoh berlabel SIMULASI; provider nyata →
-  unread + warning "struktur otomatis belum aktif" (jujur, bukan
-  karangan). **Tidak pernah menulis DB.**
+  warning; mock → draft contoh berlabel SIMULASI; provider dengan
+  `structured` (llm-vision) → `validateReceiptStructure`; model bilang
+  bukan nota → semua unread + pesan spesifik; provider teks saja
+  (google-vision) → unread + warning "struktur otomatis belum aktif".
+  **Tidak pernah menulis DB.**
 
 ### Status Implementasi Nyata
 
-- API `/api/assistant/nota` ✅ berfungsi (mock & google-vision).
-- Google Vision mengembalikan rawText nyata, tetapi **draft terstruktur
-  untuk provider nyata masih unread** — parsing struk ke field
-  (shop_name, items, total) via LLM adalah pekerjaan berikutnya.
-- UI upload di `/assistant/nota` kini halaman scanner nyata
-  (`nota-scanner.tsx`); draft provider nyata tetap unread sampai
-  struktur otomatis via LLM tersedia.
+- API `/api/assistant/nota` ✅ (mock, llm-vision, google-vision) +
+  rate limit scope `ocr` (10/menit + 100/hari).
+- **llm-vision** ✅ menghasilkan draft terstruktur (toko, tanggal, item,
+  total) dengan status per field. Belum diuji dengan foto nota nyata di
+  produksi — butuh `OCR_PROVIDER=llm-vision` + model vision tersedia
+  pada key.
+- Google Vision: rawText nyata, draft masih unread (tidak dipakai lagi
+  sebagai rekomendasi).
+- UI `/assistant/nota`: foto dikecilkan di browser (sisi terpanjang
+  1600px, JPEG 85%) sebelum upload; tabel item + tanda kuning
+  "perlu dicek"; disimpan sebagai SATU transaksi (default pengeluaran)
+  sebesar total, rincian item di catatan, lewat `/api/assistant/nota-save`.
 
 ## 4. Prinsip AI yang Dijaga di Seluruh Aplikasi
 

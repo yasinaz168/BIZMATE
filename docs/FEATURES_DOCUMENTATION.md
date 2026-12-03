@@ -74,6 +74,16 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   transaksi POS (nama snapshot `product_name`).
 - **Guard**: `params.id` harus UUID valid; transaksi bisnis lain →
   tampilan "tidak ditemukan" yang sama (tidak membocorkan eksistensi).
+- **Aksi** (`transaction-actions.tsx`, migration 00010):
+  - **Struk / Cetak** → `/struk/[id]` (struk digital siap cetak;
+    business_id dari lookup server + RLS).
+  - **Batalkan transaksi (void)** → `voidSaleAction` → RPC `void_sale`
+    (SECURITY DEFINER, verifikasi kepemilikan via `auth.uid()`).
+    Berlaku untuk transaksi semua sumber yang belum `void`; alasan
+    opsional ≤300 karakter (`void_reason`, `voided_at`); stok item
+    dikembalikan ATOMIK; idempotent (void dua kali tidak mengembalikan
+    stok dua kali). Transaksi tidak dihapus — tetap tersimpan sebagai
+    jejak dan dikecualikan dari laporan (`status <> 'completed'`).
 
 ## 6. Input Transaksi Manual
 
@@ -123,6 +133,11 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   product_name/unit_price). Idempotent: request_id sama → replay
   hasil lama (`idempotent_replay=true`); request_id sama payload beda
   → error.
+- **Diskon & HPP (migration 00010)**: diskon Rupiah per transaksi
+  (`transactions.discount`, input di kasir hanya tampilan — server
+  memvalidasi & menghitung `total = subtotal − diskon`);
+  `transaction_items.unit_cost` menyimpan snapshot modal (HPP) per unit
+  saat terjual, dipakai laporan untuk laba kotor.
 - **Batas**: maks 100 item, qty numeric(12,2), notes ≤500.
 - **Keamanan**: browser hanya kirim product_id+quantity; harga/nama/
   total 100% dari DB.
@@ -147,8 +162,16 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 
 ## 10. AI Receipt Scanner (OCR)
 
-- **Status**: ◐ PARTIAL — backend + UI scanner ada; struktur draft
-  provider nyata (Google Vision) masih unread.
+- **Status**: ◐ PARTIAL — provider `llm-vision` (Groq, model vision)
+  menghasilkan draft terstruktur yang divalidasi & dicek silang; kode +
+  test ada, belum diverifikasi dengan foto nota nyata di produksi.
+  Google Vision masih hanya rawText.
+- **Alur llm-vision**: foto dikecilkan di browser → `POST
+  /api/assistant/nota` (rate limit `ocr`) → model membaca foto →
+  `validateReceiptStructure` (status read/needs_review/unread per field)
+  → UI menampilkan tabel item + tanda "perlu dicek" → pengguna koreksi
+  → `/api/assistant/nota-save` menyimpan SATU transaksi
+  (`source='receipt_scan'`) sebesar total; rincian item di catatan.
 - **File**: `src/app/api/assistant/nota/route.ts` +
   `src/lib/ocr/{provider,registry,mock,google-vision,config,structure,image-validate,types,register}.ts`.
 - **Backend**: POST multipart `image` → auth → validasi (≤10MB,
@@ -250,7 +273,11 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   notifikasi stok menipis, audit trail stok).
 - ❌ Export PDF / export data non-laporan (CSV laporan sudah ada).
 - ❌ Multi-user per bisnis / role-based access (owner-only).
-- ❌ Void/refund transaksi via UI (kolom status 'void' ada, belum ada
-  alur void; transaksi POS memang tidak bisa diubah/dihapus via API;
-  order yang sudah confirmed juga tidak bisa dibatalkan — void
-  transaksi adalah alur terpisah).
+- ❌ Refund parsial / edit isi transaksi via UI. (Void penuh SUDAH ada
+  di detail transaksi — lihat §5. Order yang sudah confirmed tidak
+  dibatalkan di `/pesanan`; batalkan transaksinya lewat void.)
+- ❌ Kategori transaksi (pemasukan/pengeluaran) — tabel `transactions`
+  tidak punya kolom kategori; kategori hanya ada di `businesses` dan
+  `products`. Diminta 5/6 responden survei (`docs/USER_RESEARCH.md`).
+- ❌ Pemisahan uang pribadi vs usaha (mis. jenis transaksi "prive").
+- ❌ Halaman demo publik (`/demo` belum ada di kode).

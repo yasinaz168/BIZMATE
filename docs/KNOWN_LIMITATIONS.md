@@ -9,12 +9,15 @@ Dikelompokkan per domain.
 |---|---|---|
 | Laporan/Reports | ✅ | Ada; dibatasi 5000 baris (`REPORT_MAX_ROWS`) — di atas itu `truncated` + peringatan |
 | AI Receipt Scanner UI | ◐ | `/assistant/nota` kini halaman scanner nyata; struktur OCR provider nyata masih unread |
-| Struktur OCR provider nyata | ◐ | Google Vision hanya rawText; draft terstruktur masih unread |
+| Struktur OCR provider nyata | ◐ | `llm-vision` menyusun draft; Google Vision masih rawText saja. Nota disimpan sebagai 1 transaksi (item tidak masuk `transaction_items`); belum diuji dengan foto nyata di produksi |
 | AI Business Insights (LLM) | ◐ | Hanya rule-based `insight.ts`; belum ada insight LLM |
 | Order Intelligence | ◐ | Pesan ditempel manual → draft order → konfirmasi; parser simulasi konservatif (item ambigu dilewati); belum ada integrasi WhatsApp API |
 | Inventory management | ❌ | Tidak ada stok masuk/keluar, histori, notifikasi menipis |
 | Edit/hapus transaksi via UI | ❌ | Data bisa diubah via API (non-POS) tetapi tidak ada UI |
-| Void/refund transaksi | ❌ | Status `void` ada di skema, tidak ada alur; order `confirmed` tidak bisa dibatalkan (sudah jadi transaksi) |
+| Void transaksi | ✅ | Ada di detail transaksi via RPC `void_sale` (00010), stok dikembalikan atomik |
+| Refund parsial | ❌ | Void hanya penuh (seluruh transaksi); tidak ada pengembalian sebagian item |
+| Kategori transaksi | ❌ | `transactions` tanpa kolom kategori — tidak ada pengelompokan pemasukan/pengeluaran |
+| Pemisahan uang pribadi/usaha | ❌ | Tidak ada jenis transaksi "prive"; keluhan 3/6 responden survei |
 | Export data (CSV/PDF) | ◐ | CSV laporan saja (`/api/reports/export`); belum ada export PDF/produknya |
 | Multi-user/role per bisnis | ❌ | 1 user = 1 bisnis, owner-only |
 | WhatsApp Business API | ❌ | — |
@@ -40,7 +43,8 @@ Dikelompokkan per domain.
 - **Transaksi non-POS bisa diubah/dihapus** lewat API (tidak ada UI) —
   tidak ada audit trail siapa-mengubah-apa.
 - **Transaksi POS terkunci** (`source='pos'` tidak bisa UPDATE/DELETE
-  via PostgREST) — tidak ada cara void koreksi penjualan POS saat ini.
+  via PostgREST) — koreksi hanya lewat RPC `void_sale` (void penuh,
+  stok dikembalikan), bukan edit.
 
 ## Keterbatasan Teknis
 

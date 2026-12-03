@@ -63,6 +63,7 @@ flowchart TB
   - `chat`: 10/menit + 200/hari per user.
   - `save`: 10/menit + 200/hari per user.
   - `order`: 10/menit + 200/hari per user (AI Order Intelligence).
+  - `ocr`: 10/menit + 100/hari per user (`/api/assistant/nota`).
 - **Fail-open by design**: tanpa `UPSTASH_*` env, rate limit
   nonaktif (dicatat `logRateLimitEvent` outcome `disabled`) — aplikasi
   tetap jalan untuk dev. Di produksi sebaiknya dikonfigurasi.
@@ -111,6 +112,13 @@ flowchart TB
   tidak bisa "memerintah" aplikasi menulis DB.
 - Mode simulasi tidak pernah mengaku sebagai AI nyata.
 - Isi gambar OCR tidak pernah dikirim ke browser/log.
+- **Privasi `llm-vision`**: foto nota dikirim ke penyedia LLM (mis.
+  Groq) untuk dibaca. Nota bisa memuat nama toko, nomor kartu sebagian,
+  atau nama kasir. Gambar & transkripsi tidak disimpan di DB maupun log
+  Bizmate; retensi di sisi penyedia mengikuti kebijakan penyedia —
+  sebutkan di Kebijakan Privasi sebelum diaktifkan di produksi.
+- Hasil model vision tidak pernah langsung berstatus "terbaca": angka &
+  teks dicek silang ke transkripsi (`validateReceiptStructure`).
 
 ## Database Security
 

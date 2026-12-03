@@ -103,3 +103,47 @@ describe("structureReceipt — provider nyata tanpa penyusun struktur", () => {
     expect(result.warnings.join(" ")).toContain("belum aktif");
   });
 });
+
+describe("structureReceipt — provider llm-vision (struktur dari model)", () => {
+  const rawText = "WARUNG BU SRI\n01/12/2026\nTOTAL 25.000";
+
+  it("struktur divalidasi & dicek silang ke transkripsi", () => {
+    const result = structureReceipt(
+      {
+        provider: "llm-vision",
+        simulation: false,
+        rawText,
+        confidence: null,
+        structured: { is_receipt: true, shop_name: "Warung Bu Sri", date: "2026-12-01", items: [], total: 25000 },
+      },
+      "2026-12-03"
+    );
+    expect(result.simulation).toBe(false);
+    expect(result.draft.total).toEqual({ value: 25000, status: "read" });
+    expect(result.draft.transacted_at.status).toBe("read");
+    expect(result.warnings[0]).toContain("Draf disusun AI");
+  });
+
+  it("angka karangan model → needs_review, tidak pernah read", () => {
+    const result = structureReceipt(
+      {
+        provider: "llm-vision",
+        simulation: false,
+        rawText,
+        confidence: null,
+        structured: { is_receipt: true, total: 250000 },
+      },
+      "2026-12-03"
+    );
+    expect(result.draft.total.status).toBe("needs_review");
+  });
+
+  it("model menyatakan bukan nota → semua unread + pesan spesifik", () => {
+    const result = structureReceipt(
+      { provider: "llm-vision", simulation: false, rawText: "", confidence: null, structured: { is_receipt: false } },
+      "2026-12-03"
+    );
+    for (const f of collectFields(result.draft)) expect(f.status).toBe("unread");
+    expect(result.warnings.join(" ")).toContain("bukan nota");
+  });
+});

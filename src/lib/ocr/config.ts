@@ -7,7 +7,10 @@
  *   tidak pernah dicatat ke log (lihat src/lib/server-log.ts).
  *
  * Variabel yang didukung:
- * - OCR_PROVIDER                        "mock" (default) | "google-vision"
+ * - OCR_PROVIDER                        "mock" (default) | "google-vision" | "llm-vision"
+ * - OCR_VISION_MODEL                    model vision untuk "llm-vision" (memakai
+ *                                       LLM_API_KEY/LLM_API_BASE_URL yang sama
+ *                                       dengan AI chat, mis. Groq)
  * - OCR_API_KEY                         kunci API provider generik (opsional)
  * - OCR_API_BASE_URL                    endpoint provider (opsional)
  * - GOOGLE_APPLICATION_CREDENTIALS_JSON isi JSON service account (server-only)
@@ -58,8 +61,30 @@ export function isOcrConfigured(): boolean {
   return Boolean(
     process.env.OCR_API_KEY ||
       process.env.GOOGLE_APPLICATION_CREDENTIALS_JSON ||
-      process.env.GOOGLE_APPLICATION_CREDENTIALS
+      process.env.GOOGLE_APPLICATION_CREDENTIALS ||
+      isLlmVisionConfigured()
   );
+}
+
+/** Default model vision Groq (bisa diganti lewat OCR_VISION_MODEL) */
+export const DEFAULT_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+
+/**
+ * "llm-vision" aktif hanya bila DIPILIH eksplisit (OCR_PROVIDER=llm-vision)
+ * DAN LLM_API_KEY tersedia. Tanpa key → Mock berlabel SIMULASI.
+ */
+export function isLlmVisionConfigured(): boolean {
+  return process.env.OCR_PROVIDER === "llm-vision" && Boolean(process.env.LLM_API_KEY);
+}
+
+/** Konfigurasi model vision — key TIDAK PERNAH dicatat/dikirim ke browser */
+export function getVisionConfig(): { apiKey: string; baseUrl: string; model: string } {
+  return {
+    apiKey: process.env.LLM_API_KEY ?? "",
+    // Default SAMA dengan AI chat (src/lib/ai/config.ts) — satu key, satu provider.
+    baseUrl: (process.env.LLM_API_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, ""),
+    model: process.env.OCR_VISION_MODEL || DEFAULT_VISION_MODEL,
+  };
 }
 
 export function getOcrConfig(): OcrConfig {

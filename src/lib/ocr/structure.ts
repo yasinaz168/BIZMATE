@@ -1,4 +1,6 @@
+import { jakartaTodayISO } from "@/lib/time";
 import { buildMockReceiptDraft, MOCK_SIMULATION_LABEL } from "./mock";
+import { validateReceiptStructure } from "./validate-structure";
 import {
   unreadField,
   type OcrProviderResult,
@@ -45,7 +47,27 @@ const UNREAD_WARNING =
  * Susun ReceiptOcrResult dari hasil mentah provider.
  * Murni fungsi transformasi — tidak menyimpan apa pun.
  */
-export function structureReceipt(raw: OcrProviderResult): ReceiptOcrResult {
+export function structureReceipt(
+  raw: OcrProviderResult,
+  todayIso: string = jakartaTodayISO()
+): ReceiptOcrResult {
+  // 0) Model menyatakan gambar bukan nota → pesan jujur yang spesifik
+  if (
+    !raw.simulation &&
+    typeof raw.structured === "object" &&
+    raw.structured !== null &&
+    (raw.structured as Record<string, unknown>).is_receipt === false
+  ) {
+    const checked = validateReceiptStructure(raw.structured, raw.rawText ?? "", todayIso);
+    return {
+      provider: raw.provider,
+      simulation: false,
+      rawText: raw.rawText,
+      draft: buildUnreadReceiptDraft(),
+      warnings: checked.warnings,
+    };
+  }
+
   // 1) Tidak ada teks terbaca → semua unread, jangan mengarang
   if (!raw.rawText || raw.rawText.trim().length === 0) {
     return {
@@ -71,7 +93,24 @@ export function structureReceipt(raw: OcrProviderResult): ReceiptOcrResult {
     };
   }
 
-  // 3) Provider nyata tetapi penyusun struktur otomatis belum aktif
+  // 3) Provider nyata yang SEKALIGUS menyusun struktur (llm-vision) →
+  //    validasi + cek silang ke transkripsi. Status "read" hanya untuk
+  //    nilai yang berpijak pada teks nota.
+  if (raw.structured !== undefined) {
+    const checked = validateReceiptStructure(raw.structured, raw.rawText, todayIso);
+    return {
+      provider: raw.provider,
+      simulation: false,
+      rawText: raw.rawText,
+      draft: checked.draft,
+      warnings: [
+        "Draf disusun AI dari foto nota — periksa dan koreksi sebelum menyimpan.",
+        ...checked.warnings,
+      ],
+    };
+  }
+
+  // 4) Provider nyata tetapi penyusun struktur otomatis belum aktif
   //    (LLM parser menyusul di tahap berikutnya) → draft unread + warning jujur,
   //    BUKAN hasil karangan.
   return {

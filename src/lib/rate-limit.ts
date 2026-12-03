@@ -108,7 +108,7 @@ function isConfigured(): boolean {
 let cachedWindows: Partial<Record<RateLimitScope, RateWindow[]>> | null = null;
 let disabledLogged = false;
 
-export type RateLimitScope = "chat" | "save" | "order" | "assistant";
+export type RateLimitScope = "chat" | "save" | "order" | "assistant" | "ocr";
 
 /**
  * Jendela per scope (dibuat sekali per proses).
@@ -116,6 +116,8 @@ export type RateLimitScope = "chat" | "save" | "order" | "assistant";
  * - save : 20/menit
  * - order: 10/menit + 200/hari (panggilan LLM order intelligence —
  *   biaya setara chat)
+ * - ocr  : 10/menit + 100/hari (scan foto nota — panggilan model vision
+ *   lebih mahal dari chat teks; nota per hari UMKM jarang > 100)
  */
 function getWindows(scope: RateLimitScope): RateWindow[] {
   let windows = cachedWindows;
@@ -166,6 +168,18 @@ function getWindows(scope: RateLimitScope): RateWindow[] {
           redis,
           limiter: Ratelimit.slidingWindow(200, "24 h"),
           prefix: "bizmate:rl:assistant:day",
+        }),
+      ],
+      ocr: [
+        new Ratelimit({
+          redis,
+          limiter: Ratelimit.slidingWindow(10, "60 s"),
+          prefix: "bizmate:rl:ocr:min",
+        }),
+        new Ratelimit({
+          redis,
+          limiter: Ratelimit.slidingWindow(100, "24 h"),
+          prefix: "bizmate:rl:ocr:day",
         }),
       ],
     } as Partial<Record<RateLimitScope, RateWindow[]>>;

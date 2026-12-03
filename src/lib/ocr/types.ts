@@ -86,6 +86,13 @@ export interface OcrProviderResult {
   rawText: string;
   /** keyakinan pembacaan 0..1; null bila provider tidak memberikannya */
   confidence: number | null;
+  /**
+   * Struktur nota MENTAH dari provider yang sekaligus menyusun struktur
+   * (mis. model vision LLM). DATA TAK TERPERCAYA — wajib lewat
+   * validateReceiptStructure() + cek silang ke rawText sebelum dipakai.
+   * undefined = provider hanya menghasilkan teks.
+   */
+  structured?: unknown;
 }
 
 /**

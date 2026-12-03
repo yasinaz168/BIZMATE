@@ -19,13 +19,13 @@ flowchart TB
         MW["middleware.ts<br/>session refresh + guard"]
         Pages["Server Components<br/>src/app/(app)/*/page.tsx"]
         Actions["Server Actions<br/>src/app/**/actions.ts"]
-        API["API Routes<br/>/api/assistant/chat|save|nota"]
+        API["API Routes<br/>/api/assistant/chat|save|nota|orders|stt|process<br/>/api/reports/export"]
         Lib["src/lib/*<br/>validasi, AI, OCR, queries"]
     end
 
     subgraph Supabase["Supabase Project"]
         AUTH["Auth (email/password)"]
-        DB[("PostgreSQL<br/>7 tabel + RLS + RPC create_sale")]
+        DB[("PostgreSQL<br/>8 tabel + RLS + RPC create_sale/void_sale")]
     end
 
     subgraph External["External Services"]
@@ -48,11 +48,13 @@ flowchart TB
 
 | Group | Path | Akses |
 |---|---|---|
-| `(marketing)` | `/`, `/fitur`, `/harga`, `/tentang`, `/kontak`, `/faq`, `/demo` | Publik |
+| `(marketing)` | `/` (landing satu halaman; `/fitur`, `/harga`, `/demo` dll. BELUM ada) | Publik |
 | `(auth)` | `/login`, `/register` | Publik (form auth) |
-| `(app)` | `/dashboard`, `/transaksi[/baru|/[id]]`, `/kasir`, `/assistant[/nota]`, `/produk`, `/laporan`, `/pengaturan` | Wajib login + punya business |
-| `(legal)` | `/privacy`, `/terms`, `/cookies` | Publik |
-| `api/assistant/*` | POST endpoints | Wajib login (cek `auth.getUser()`) |
+| `(app)` | `/dashboard`, `/transaksi[/baru|/[id]]`, `/kasir`, `/pesanan`, `/assistant[/nota]`, `/produk`, `/laporan[/export]`, `/pengaturan` | Wajib login + punya business |
+| `(legal)` | `/kebijakan-privasi`, `/ketentuan-layanan` | Publik |
+| `struk/[id]` | `/struk/[id]` (struk digital siap cetak) | Wajib login + transaksi milik bisnis |
+| `api/assistant/*` | POST `chat`, `save`, `nota`, `nota-save`, `orders`, `stt`, `process` | Wajib login (cek `auth.getUser()`) |
+| `api/reports/export` | GET CSV laporan | Wajib login |
 | `auth/callback` | OAuth/email confirmation | Publik |
 | `onboarding` | `/onboarding` | Wajib login, tanpa business |
 

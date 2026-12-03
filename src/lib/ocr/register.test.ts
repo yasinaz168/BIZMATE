@@ -29,6 +29,9 @@ const ENV_KEYS = [
   "GOOGLE_APPLICATION_CREDENTIALS_JSON",
   "GOOGLE_APPLICATION_CREDENTIALS",
   "GOOGLE_CLOUD_PROJECT",
+  "LLM_API_KEY",
+  "LLM_API_BASE_URL",
+  "OCR_VISION_MODEL",
 ] as const;
 
 const originalEnv: Partial<Record<(typeof ENV_KEYS)[number], string | undefined>> = {};
@@ -95,6 +98,29 @@ describe("seleksi provider — Google Vision hanya aktif bila terkonfigurasi", (
       thrown = e;
     }
     expect(thrown).toBeInstanceOf(OcrConfigError);
+  });
+});
+
+describe("seleksi provider — llm-vision (Groq)", () => {
+  it("OCR_PROVIDER=llm-vision + LLM_API_KEY → provider llm-vision nyata", () => {
+    process.env.OCR_PROVIDER = "llm-vision";
+    process.env.LLM_API_KEY = "kunci-uji";
+    expect(isOcrConfigured()).toBe(true);
+    const provider = getOcrProvider();
+    expect(provider.name).toBe("llm-vision");
+    expect(provider.simulation).toBe(false);
+  });
+
+  it("OCR_PROVIDER=llm-vision TANPA LLM_API_KEY → Mock berlabel simulasi", () => {
+    process.env.OCR_PROVIDER = "llm-vision";
+    expect(isOcrConfigured()).toBe(false);
+    expect(getOcrProvider()).toBe(mockOcrProvider);
+  });
+
+  it("LLM_API_KEY saja (tanpa OCR_PROVIDER=llm-vision) tidak mengaktifkan OCR", () => {
+    process.env.LLM_API_KEY = "kunci-uji";
+    expect(isOcrConfigured()).toBe(false);
+    expect(getOcrProvider()).toBe(mockOcrProvider);
   });
 });
 
