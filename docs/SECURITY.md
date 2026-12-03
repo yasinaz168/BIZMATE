@@ -26,6 +26,13 @@ flowchart TB
   401 langsung.
 - **1 user = 1 bisnis**; tidak ada role — owner memiliki segalanya.
 - `safeInternalPath` mencegah open redirect pada parameter `next`.
+- **Kata sandi**: ganti dari Pengaturan WAJIB kata sandi lama (dicek
+  dengan client Supabase sementara tanpa cookie), lalu sesi perangkat
+  lain dicabut. `/atur-ulang-password` hanya menerima sesi dari link
+  email pemulihan (klaim JWT `amr` method `recovery` ≤30 menit, via
+  `getClaims`) — sesi login biasa tidak bisa memakainya untuk melewati
+  verifikasi kata sandi lama. Permintaan link reset dijawab seragam
+  (tidak membocorkan email terdaftar). Kata sandi tidak pernah dicatat.
 
 ## Isolasi Data (Multi-tenancy)
 
@@ -64,6 +71,8 @@ flowchart TB
   - `save`: 10/menit + 200/hari per user.
   - `order`: 10/menit + 200/hari per user (AI Order Intelligence).
   - `ocr`: 10/menit + 100/hari per user (`/api/assistant/nota`).
+  - `password`: 5/10 menit + 20/hari — per user (ganti kata sandi) dan
+    per email (minta link reset).
 - **Fail-open by design**: tanpa `UPSTASH_*` env, rate limit
   nonaktif (dicatat `logRateLimitEvent` outcome `disabled`) — aplikasi
   tetap jalan untuk dev. Di produksi sebaiknya dikonfigurasi.

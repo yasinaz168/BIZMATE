@@ -2,6 +2,24 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-03 — Lupa kata sandi + ganti kata sandi di Pengaturan
+
+- Login: tautan "Lupa kata sandi?" → `/lupa-password` → email berisi
+  link → `/auth/callback` → `/atur-ulang-password` → `/login?reset=success`.
+  Jawaban permintaan link seragam (tidak membocorkan email terdaftar).
+- `/atur-ulang-password` hanya untuk sesi dari link pemulihan (klaim
+  `amr` "recovery" ≤30 menit, `getClaims`); setelah berhasil semua sesi
+  dikeluarkan. Link gagal/kedaluwarsa → `/lupa-password?error=link`.
+- Pengaturan: kartu "Ganti Kata Sandi" — wajib kata sandi lama
+  (`verifyCurrentPassword`, client sementara tanpa cookie); berhasil →
+  perangkat lain dikeluarkan. Input kata sandi punya tombol tampil/sembunyi.
+- Rate limit baru scope `password` (5/10 menit + 20/hari).
+- Logika murni `src/lib/auth/password.ts` (+ test). Tests baru:
+  password, change-password, password-reset. `npm test` 765 lulus;
+  `npm run build` sukses. Tanpa migration DB.
+- Perlu dicek di Supabase: Auth → URL Configuration → Redirect URLs
+  mengizinkan `https://bizmate-one.vercel.app/auth/callback**`.
+
 ## 2026-12-03 — Menu profil toko + konfirmasi keluar
 
 - Tombol avatar di header tidak lagi langsung keluar. Klik → panel

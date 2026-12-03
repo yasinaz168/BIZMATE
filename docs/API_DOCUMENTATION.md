@@ -139,7 +139,9 @@ OCR foto nota → draft terstruktur (TIDAK menyimpan transaksi).
 |---|---|---|
 | `signUpAction` | name,email,password,confirm | signup → `/onboarding` atau pesan cek email |
 | `signInAction` | email,password,next? | login → `safeNextPath` (anti open-redirect) |
-| `signOutAction` | — | signOut → `/login` |
+| `signOutAction` | — | signOut → `/login` (UI selalu lewat dialog konfirmasi) |
+| `requestPasswordResetAction` | email | rate limit `password` → `resetPasswordForEmail` (redirect `/auth/callback?next=/atur-ulang-password`); jawaban seragam (anti enumerasi akun) |
+| `resetPasswordAction` | password,confirm-password | hanya sesi `amr` "recovery" ≤30 menit (`getClaims`) → `updateUser` → signOut global → `/login?reset=success` |
 
 ### `onboarding/actions.ts`
 | Action | Input | Hasil |
@@ -150,6 +152,7 @@ OCR foto nota → draft terstruktur (TIDAK menyimpan transaksi).
 | Action | Input | Hasil |
 |---|---|---|
 | `updateBusinessAction` | name,category,description?,product_type?,phone? | update businesses + profiles.phone → revalidate |
+| `changePasswordAction` | current-password,new-password,confirm-password | rate limit `password` → verifikasi kata sandi lama (client sementara, `verifyCurrentPassword`) → `updateUser` → signOut `others` |
 
 ### `(app)/produk/actions.ts`
 | Action | Input | Hasil |

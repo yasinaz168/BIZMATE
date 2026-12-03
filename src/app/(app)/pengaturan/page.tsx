@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { SignOutButton } from "@/components/layout/sign-out-confirm";
 import { createClient } from "@/lib/supabase/server";
 import { BusinessProfileForm } from "./business-profile-form";
+import { ChangePasswordForm } from "./change-password-form";
 
 export const metadata = { title: "Pengaturan" };
 
@@ -65,9 +66,30 @@ export default async function PengaturanPage() {
                 <dd className="font-medium">{user.email}</dd>
               </div>
             </dl>
+          </CardContent>
+        </Card>
 
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Ganti Kata Sandi</CardTitle>
+            <CardDescription>
+              Demi keamanan, masukkan kata sandi lama dulu. Setelah diganti, perangkat lain yang
+              masih masuk akan dikeluarkan otomatis.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm />
+          </CardContent>
+        </Card>
+
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Keluar</CardTitle>
+            <CardDescription>Keluar dari akun di perangkat ini.</CardDescription>
+          </CardHeader>
+          <CardContent>
             {/* Tombol keluar: membuka dialog konfirmasi dulu */}
-            <div className="mt-5">
+            <div>
               <SignOutButton
                 label="Keluar dari BIZMATE"
                 businessName={business.name}

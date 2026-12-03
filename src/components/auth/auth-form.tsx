@@ -71,6 +71,14 @@ export function AuthForm({
         />
       </Field>
 
+      {!isRegister && (
+        <div className="-mt-2 text-right">
+          <Link href="/lupa-password" className="text-sm font-semibold text-primary-ink hover:underline">
+            Lupa kata sandi?
+          </Link>
+        </div>
+      )}
+
       {isRegister && (
         <Field label="Konfirmasi Kata Sandi" htmlFor="confirm-password">
           <Input

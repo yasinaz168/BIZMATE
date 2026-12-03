@@ -17,6 +17,11 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 - **DB**: `auth.users` (Supabase) + trigger → `profiles`.
 - **Error handling**: pesan error diterjemahkan `translateAuthError`
   (Bahasa Indonesia), tidak membocorkan detail.
+- **Lupa kata sandi** (2026-12-03): link "Lupa kata sandi?" di login →
+  `/lupa-password` (kirim link email) → `/auth/callback` →
+  `/atur-ulang-password` (hanya sesi dari link pemulihan, ≤30 menit) →
+  semua sesi dikeluarkan → `/login?reset=success`. Link harus dibuka di
+  browser yang sama (PKCE).
 
 ## 2. Onboarding Bisnis
 
@@ -264,7 +269,10 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   (`updateBusinessAction`).
 - **Fitur**: edit nama bisnis, kategori, deskripsi, product_type, phone;
   update phone di profiles; `revalidatePath` untuk refresh.
-- **Akses**: sign out via `signOutAction` di header.
+- **Ganti kata sandi** (2026-12-03): `changePasswordAction` — wajib kata
+  sandi lama; setelah berhasil perangkat lain dikeluarkan. Tautan "Lupa
+  kata sandi lama?" ke `/lupa-password`.
+- **Akses**: menu profil toko di header → Keluar → dialog konfirmasi.
 
 ## 16. Fitur yang TIDAK Ada (belum diimplementasi)
 

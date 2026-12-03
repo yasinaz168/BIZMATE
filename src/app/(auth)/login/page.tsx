@@ -23,6 +23,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const hasAuthError = Boolean(errorToken && ERROR_TOKEN_RE.test(errorToken));
   // "next" hanya menerima path internal yang aman (proteksi open redirect, ISS-1)
   const nextPath = safeInternalPath(params.next, "/dashboard");
+  // Penanda setelah atur ulang / ganti kata sandi berhasil
+  const resetDone = params.reset === "success";
 
   if (!isSupabaseConfigured()) {
     return <SetupNotice />;
@@ -41,6 +43,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         </p>
       }
     >
+      {resetDone && (
+        <div role="status" className="mb-4 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-primary-ink">
+          Kata sandi berhasil diganti. Silakan masuk dengan kata sandi baru.
+        </div>
+      )}
       {hasAuthError && (
         <div className="mb-4 rounded-xl border border-expense/20 bg-expense/5 px-4 py-3 text-sm text-expense">
           Verifikasi email tidak berhasil. Coba masuk manual dengan email &amp; kata sandimu.
