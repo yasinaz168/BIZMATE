@@ -2,6 +2,20 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-03 — Migration 00009 & 00010 dijalankan di produksi
+
+- Supabase produksi sebelumnya baru sampai 00008: diskon kasir, void,
+  laba kotor (HPP), dan edit/kirim ulang chat gagal di produksi.
+- 00009 (DELETE `ai_messages` + policy `ai_messages_delete_own`) lalu
+  00010 (`discount`, `voided_at`, `void_reason`, `unit_cost`,
+  `create_sale` 5 argumen, `void_sale`) dijalankan berurutan, isi file
+  persis, masing-masing dalam `begin … commit`.
+- Verifikasi: kolom & fungsi ada; EXECUTE hanya untuk `authenticated`
+  (anon ditolak); `void_sale` SECURITY DEFINER, `create_sale` INVOKER;
+  data lama `discount = 0`. Definisi `create_sale` lama = 00005.
+- Catatan: `unit_cost` transaksi lama (termasuk data demo) NULL →
+  laba kotor hanya terhitung untuk penjualan setelah migration ini.
+
 ## 2026-12-03 — Scan nota: foto → draf transaksi via Groq vision (`llm-vision`)
 
 - Provider OCR baru `llm-vision` (`src/lib/ocr/llm-vision.ts`): model
