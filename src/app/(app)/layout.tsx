@@ -43,7 +43,12 @@ export default async function AppLayout({
     <div className="min-h-screen">
       <AppSidebar businessName={business.name} />
       <div className="flex min-h-screen flex-col lg:pl-[260px]">
-        <AppHeader businessName={business.name} />
+        <AppHeader
+          businessName={business.name}
+          category={business.category}
+          phone={business.phone}
+          email={user.email}
+        />
         <main className="page-container flex-1 py-6 lg:py-8">{children}</main>
         <footer className="border-t border-line py-5">
           <p className="page-container text-center text-xs text-muted-foreground">

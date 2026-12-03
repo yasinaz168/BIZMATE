@@ -2,6 +2,19 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-03 — Menu profil toko + konfirmasi keluar
+
+- Tombol avatar di header tidak lagi langsung keluar. Klik → panel
+  profil toko (`profile-menu.tsx`): nama toko, kategori, telepon, email
+  pemilik, tautan "Ubah profil toko" (/pengaturan), dan tombol Keluar.
+- Keluar selalu lewat dialog "Apakah kamu yakin ingin keluar?"
+  (`sign-out-confirm.tsx`, Batal / Ya, keluar). Berlaku juga untuk
+  tombol Keluar di drawer mobile dan halaman Pengaturan.
+- Data profil dari server (layout: `getCurrentBusiness` + `getCurrentUser`).
+  Dialog dirender via portal (header memakai backdrop-blur).
+- Test baru `sign-out-confirm.test.ts` (signOutAction hanya dipanggil
+  dari dialog). `npm test` 743 lulus; `npm run build` sukses.
+
 ## 2026-12-03 — Fix scan nota: model vision default diganti ke Qwen 3.8 27B
 
 - Gejala produksi: "Gagal memproses gambar nota". Log Vercel: Groq

@@ -14,14 +14,15 @@ import {
   Package,
   BarChart3,
   Settings,
-  LogOut,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { signOutAction } from "@/app/(auth)/actions";
 import { cn } from "@/lib/utils";
+import { ProfileMenu, type ProfileMenuProps } from "./profile-menu";
+import { SignOutButton } from "./sign-out-confirm";
 
 /**
- * Header aplikasi: judul halaman + identitas bisnis aktif + tombol keluar.
+ * Header aplikasi: judul halaman + identitas bisnis aktif + menu profil
+ * toko (Keluar ada di dalam menu, selalu lewat dialog konfirmasi).
  * Di mobile, tombol hamburger membuka drawer navigasi.
  */
 
@@ -49,7 +50,7 @@ const DRAWER_ITEMS = [
   { label: "Pengaturan", href: "/pengaturan", icon: Settings },
 ] as const;
 
-export function AppHeader({ businessName }: { businessName?: string | null }) {
+export function AppHeader({ businessName, category, phone, email }: ProfileMenuProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -71,9 +72,6 @@ export function AppHeader({ businessName }: { businessName?: string | null }) {
   const title = PAGE_TITLES.find((t) => t.match(pathname))?.title ?? "Dashboard";
   const isActive = (href: string) =>
     href === "/transaksi" ? pathname.startsWith("/transaksi") : pathname === href || pathname.startsWith(href + "/");
-
-  // Inisial untuk avatar: huruf pertama nama bisnis
-  const initial = (businessName ?? "B").trim().charAt(0).toUpperCase();
 
   return (
     <>
@@ -101,21 +99,8 @@ export function AppHeader({ businessName }: { businessName?: string | null }) {
               {businessName ?? "Bisnismu"}
             </span>
 
-            {/* Keluar: server action, langsung fungsional */}
-            <form action={signOutAction}>
-              <button
-                type="submit"
-                title={`Keluar (${businessName ?? "akun"})`}
-                aria-label="Keluar dari BIZMATE"
-                className="flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-expense/30 hover:text-expense"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-deep text-[11px] font-bold text-white">
-                  {initial}
-                </span>
-                <LogOut className="h-4 w-4 lg:hidden" />
-                <span className="hidden lg:inline">Keluar</span>
-              </button>
-            </form>
+            {/* Profil toko → panel profil → Keluar → konfirmasi (tidak langsung keluar) */}
+            <ProfileMenu businessName={businessName} category={category} phone={phone} email={email} />
           </div>
         </div>
       </header>
@@ -167,16 +152,11 @@ export function AppHeader({ businessName }: { businessName?: string | null }) {
               ))}
             </nav>
             <div className="border-t border-line p-4">
-              {/* Di drawer juga bisa keluar */}
-              <form action={signOutAction}>
-                <button
-                  type="submit"
-                  className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <LogOut className="h-[18px] w-[18px]" />
-                  Keluar
-                </button>
-              </form>
+              {/* Di drawer juga bisa keluar — tetap lewat konfirmasi */}
+              <SignOutButton
+                businessName={businessName}
+                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+              />
             </div>
           </div>
         </div>

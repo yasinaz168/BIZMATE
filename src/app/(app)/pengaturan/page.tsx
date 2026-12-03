@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { LogOut, ShieldCheck, Clock, Coins } from "lucide-react";
+import { ShieldCheck, Clock, Coins } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { signOutAction } from "@/app/(auth)/actions";
+import { SignOutButton } from "@/components/layout/sign-out-confirm";
 import { createClient } from "@/lib/supabase/server";
 import { BusinessProfileForm } from "./business-profile-form";
 
@@ -66,16 +66,14 @@ export default async function PengaturanPage() {
               </div>
             </dl>
 
-            {/* Tombol keluar: server action nyata */}
-            <form action={signOutAction} className="mt-5">
-              <button
-                type="submit"
+            {/* Tombol keluar: membuka dialog konfirmasi dulu */}
+            <div className="mt-5">
+              <SignOutButton
+                label="Keluar dari BIZMATE"
+                businessName={business.name}
                 className="inline-flex h-11 items-center gap-2 rounded-lg border border-expense/30 bg-surface px-4 text-sm font-semibold text-expense transition-colors hover:bg-expense/5"
-              >
-                <LogOut className="h-4 w-4" />
-                Keluar dari BIZMATE
-              </button>
-            </form>
+              />
+            </div>
           </CardContent>
         </Card>
       </div>
