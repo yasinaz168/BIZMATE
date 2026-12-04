@@ -159,7 +159,8 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 - **Mode**: LLM asli (bila `LLM_API_KEY`) atau Mode Simulasi
   (rule-based `mock-parser.ts`) — UI menandai simulasi.
 - **Keamanan**: rate limit (10 chat/menit + 200/hari via Upstash;
-  fail-open bila Redis tak dikonfigurasi), validasi output AI
+  nonaktif bila Redis tak dikonfigurasi, fail-closed bila Redis error),
+  validasi output AI
   (`validateTransaction`), simpan hanya via `/api/assistant/save`
   dengan konfirmasi user, idempotency request_id.
 - **Konversasi**: `?conversation=<uuid>` — id harus UUID valid DAN
@@ -237,25 +238,22 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
 
 - **Status**: ✅ VERIFIED (backend + API + UI recorder); provider nyata
   (Whisper) memerlukan `STT_API_KEY`.
-- **File**: `src/app/api/assistant/{stt,process}/route.ts` +
+- **File**: `src/app/api/assistant/stt/route.ts` (+ `route.test.ts`) +
   `src/lib/stt/{config,types,mock,whisper,registry}.ts` +
   `src/components/audio-recorder.tsx`.
-- **STT**: `POST /api/assistant/stt` — multipart `audio` ≤25MB
+- **STT**: `POST /api/assistant/stt` — wajib login (401) + rate limit
+  scope `stt` 10/menit + 100/hari (429) — multipart `audio` ≤25MB
   (MP3/WAV/WebM) → Whisper v2 (`language=id`, memakai `STT_API_KEY`/
   `STT_PROVIDER=whisper`) atau mock simulasi → `{provider, simulation,
   text, warnings[]}`. Mock berlabel `[SIMULASI]` jujur.
-- **Unified Layer**: `POST /api/assistant/process` — entrypoint tunggal
-  `type: "text"|"image"|"audio"` → delegasi internal ke `/chat`, `/nota`,
-  `/stt`. Response seragam `{type, provider, simulation, result,
-  warnings[]}`. Rate limit scope `"assistant"` (10/menit + 200/hari).
+- **Unified Layer** (`/api/assistant/process`): **dihapus** 2026-12-04
+  (audit keamanan — tidak dipakai UI, risiko SSRF via header `Host`).
 - **UI**: `AudioRecorder` (tombol mic → MediaRecorder browser → WebM →
   STT) dipasang di `/assistant` (input chat) dan `/transaksi/baru`
   (textarea catatan). Teks hasil transkrip mengisi field input —
   tetap melewati validasi & konfirmasi yang sama.
-- **Catatan**: `/process` adalah lapisan di atas endpoint lama
-  (`/chat`, `/nota`, `/stt`, `/orders`) yang tetap berfungsi; delegasi
-  via fetch internal dengan cookie diteruskan — auth/RLS tetap
-  ditegakkan endpoint tujuan.
+- **Catatan**: klien memanggil `/chat`, `/nota`, `/stt`, `/orders`
+  langsung; masing-masing menegakkan auth + rate limit sendiri.
 
 ## 14. AI Business Insights
 

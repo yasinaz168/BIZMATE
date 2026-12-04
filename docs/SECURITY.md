@@ -73,9 +73,14 @@ flowchart TB
   - `ocr`: 10/menit + 100/hari per user (`/api/assistant/nota`).
   - `password`: 5/10 menit + 20/hari — per user (ganti kata sandi) dan
     per email (minta link reset).
-- **Fail-open by design**: tanpa `UPSTASH_*` env, rate limit
+- **Tanpa konfigurasi = nonaktif**: tanpa `UPSTASH_*` env, rate limit
   nonaktif (dicatat `logRateLimitEvent` outcome `disabled`) — aplikasi
-  tetap jalan untuk dev. Di produksi sebaiknya dikonfigurasi.
+  tetap jalan untuk dev. Di produksi WAJIB dikonfigurasi.
+- **Redis error saat runtime**: scope AI berbayar (`chat`, `order`,
+  `ocr`, `stt`) **fail-closed** (429, `Retry-After` 30 dtk) agar biaya
+  provider tidak tak terbatas; scope `save` & `password` fail-open.
+- Scope `stt`: 10/menit + 100/hari per user (route juga wajib login —
+  middleware tidak menjaga `/api`, setiap API route cek sesi sendiri).
 - `Retry-After` header pada 429.
 
 ## Idempotency (anti double-submit)
@@ -142,7 +147,7 @@ flowchart TB
 
 | Area | Status | Catatan |
 |---|---|---|
-| Rate limit tanpa Redis | ⚠️ fail-open | Aktif hanya bila `UPSTASH_*` diisi — di produksi WAJIB diisi |
+| Rate limit tanpa Redis | ⚠️ nonaktif | Aktif hanya bila `UPSTASH_*` diisi — di produksi WAJIB diisi. Redis error runtime: scope AI fail-closed |
 | Transaksi non-POS bisa diubah/dihapus | ⚠️ by design | Policy 00006 hanya melindungi `source='pos'`; belum ada audit log perubahan |
 | Tidak ada audit trail | ⚠️ gap | Tidak ada tabel audit untuk siapa-mengubah-apa (transaksi, produk) |
 | File upload | ✅ baik | Magic bytes + size + MIME; belum ada antivirus scan (di luar scope) |

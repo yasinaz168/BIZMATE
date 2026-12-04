@@ -5,23 +5,10 @@ Semua endpoint memerlukan session Supabase valid (`auth.getUser()`).
 
 ## API Routes (`src/app/api/`)
 
-### POST `/api/assistant/process`
-
-Unified AI Processing Layer — entrypoint tunggal untuk semua input AI.
-
-- **Auth**: wajib login.
-- **Rate limit**: scope `assistant` (10/menit + 200/hari per user).
-- **Body**:
-  - `type`: `"text"` | `"image"` | `"audio"`
-  - `content`: string (text) | FormData (image/audio)
-  - `conversationId` (opsional, untuk `type: "text"`)
-  - `requestId` (opsional, untuk `type: "text"`/order)
-- **Proses**: delegasi internal ke endpoint yang sesuai:
-  - `text` → `/api/assistant/chat`
-  - `image` → `/api/assistant/nota`
-  - `audio` → `/api/assistant/stt`
-- **Response 200**: `{ type, provider, simulation, result, warnings[] }`.
-- **File**: `src/app/api/assistant/process/route.ts`.
+> `POST /api/assistant/process` **dihapus** (audit keamanan 2026-12-04):
+> tidak dipakai UI, dan delegasinya mem-`fetch` host dari header
+> `Host`/`x-forwarded-proto` sambil meneruskan cookie (risiko SSRF di
+> balik proxy). Klien memanggil `/chat`, `/nota`, `/stt`, `/orders` langsung.
 
 ### POST `/api/assistant/chat`
 
@@ -30,7 +17,8 @@ Percakapan AI assistant (transaksi).
 - **Auth**: wajib login; lookup `businesses` by `owner_id`; tanpa
   business → 409.
 - **Rate limit**: scope `chat` — 10/menit + 200/hari per user
-  (Upstash; fail-open tanpa Redis). 429 + `Retry-After` bila terlampaui.
+  (Upstash; nonaktif bila env Upstash kosong; **fail-closed** bila Redis
+  error saat runtime). 429 + `Retry-After` bila terlampaui.
 - **Body**: `{ message: string (1–4000), conversationId?: uuid }`.
   `conversationId` harus UUID valid dan milik bisnis user — selain itu
   percakapan baru dibuat.
@@ -87,8 +75,12 @@ AI Order Intelligence — pesan customer → DRAFT order (BELUM transaksi).
 
 Speech-to-Text — audio → teks (mengalirkan flow LLM/Order).
 
-- **Auth**: wajib login (tidak lookup bisnis — STT tidak menyentuh data).
-- **Body**: multipart `audio` (file) ≤25MB, MIME MP3/WAV/WebM.
+- **Auth**: wajib login → 401 (`auth.getUser()` di route; middleware
+  tidak menjaga `/api`). Tidak lookup bisnis — STT tidak menyentuh data.
+- **Rate limit**: scope `stt` — 10/menit + 100/hari per user; dicek
+  SEBELUM body dibaca. 429 + `Retry-After`.
+- **Body**: multipart `audio` (file) ≤25MB, MIME MP3/WAV/WebM/OGG.
+  Body bukan multipart → 400.
 - **Proses**: `registerSttProviders` → Whisper (bila `STT_API_KEY`) atau mock → teks
   Bahasa Indonesia (`language=id`).
 - **Response 200**: `{ provider, simulation, text, warnings[] }`.
@@ -174,7 +166,7 @@ OCR foto nota → draft terstruktur (TIDAK menyimpan transaksi).
 ### `(app)/pesanan/actions.ts`
 | Action | Input | Hasil |
 |---|---|---|
-| `confirmOrderAction` | `orderId` (uuid) | order pending milik bisnis → validasi ulang `parsed_items` → insert transaksi income `source='ai_order'` (`request_id=order.id`) → order `confirmed` + `transaction_id`; idempotent (sudah confirmed → `already_confirmed`) |
+| `confirmOrderAction` | `orderId` (uuid) | order pending milik bisnis → validasi ulang `parsed_items` → klaim status `confirmed` (guard `pending`; kalah race → `already_confirmed`/error "sudah dibatalkan") → insert transaksi income `source='ai_order'` (`request_id=order.id`; gagal → status dikembalikan ke `pending`) → tautkan `transaction_id`; idempotent (sudah confirmed + tertaut → `already_confirmed`; confirmed tanpa `transaction_id` → dilanjutkan/self-heal) |
 | `cancelOrderAction` | `orderId` (uuid) | order pending → status `cancelled`; idempotent; order confirmed ditolak |
 
 ## Pola Umum Server Action

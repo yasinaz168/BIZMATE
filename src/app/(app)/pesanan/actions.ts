@@ -22,8 +22,11 @@ import { buildOrderTransactionPayload } from "@/lib/orders/confirm";
  * - Idempotency ganda:
  *   a) request_id transaksi = order.id → unique index transactions
  *      mencegah transaksi kembar; replay mengembalikan transaksi lama.
- *   b) update status pakai guard .eq("status","pending") — konfirmasi
- *      kedua tidak membuat apa pun.
+ *   b) status DIKLAIM pending → confirmed (guard .eq("status","pending"))
+ *      SEBELUM transaksi dibuat — konfirmasi kedua & pembatalan yang
+ *      datang bersamaan tidak membuat apa pun (race konfirmasi vs batal).
+ *   c) confirmed tanpa transaction_id (proses terputus) → konfirmasi
+ *      ulang melanjutkan insert idempotent lalu menautkan transaksinya.
  * - Tidak ada service_role; RLS tetap lapisan kedua.
  */
 
@@ -128,8 +131,11 @@ export async function confirmOrderAction(orderId: string): Promise<OrderActionRe
   const order = await fetchOwnedOrder(supabase, biz.businessId, id);
   if (!order) return { status: "not_found" };
 
-  // Sudah confirmed → idempotent: kembalikan transaksi yang ada
-  if (order.status === "confirmed") {
+  // Sudah confirmed + transaksi tercatat → idempotent: kembalikan transaksinya.
+  // Confirmed TANPA transaction_id = proses sebelumnya terputus setelah
+  // klaim → lanjutkan (self-heal) tanpa klaim ulang.
+  const resuming = order.status === "confirmed" && !order.transaction_id;
+  if (order.status === "confirmed" && !resuming) {
     return {
       status: "already_confirmed",
       transactionId: order.transaction_id ?? "",
@@ -157,6 +163,47 @@ export async function confirmOrderAction(orderId: string): Promise<OrderActionRe
   }
   const draft = validation.data;
 
+  // =====================================================================
+  // KLAIM STATUS DULU (race konfirmasi vs batal — audit P1).
+  // =====================================================================
+  // Dulu transaksi dibuat lebih dulu, baru status diubah. Bila "Batalkan"
+  // masuk di sela keduanya, order menjadi 'cancelled' padahal transaksinya
+  // sudah tercatat di laporan. Kini status diklaim pending → confirmed
+  // dengan guard .eq("status","pending") — UPDATE bersyarat ini atomik di
+  // Postgres, dan cancelOrderAction memakai guard yang sama, sehingga
+  // hanya SATU yang menang. Transaksi dibuat hanya oleh pemenang klaim.
+  // Bila insert transaksi gagal → status dikembalikan ke pending.
+  if (!resuming) {
+    const { data: claimed, error: claimError } = await supabase
+      .from("orders")
+      .update({ status: "confirmed" })
+      .eq("business_id", biz.businessId)
+      .eq("id", order.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (claimError) {
+      logDbError(
+        { route: "pesanan/actions", table: "orders", op: "update", step: "klaim confirmed" },
+        claimError
+      );
+      return { status: "error", message: CONFIRM_ERROR };
+    }
+
+    if (!claimed) {
+      // Kalah race: status berubah sejak dibaca — laporkan kondisi akhir
+      const fresh = await fetchOwnedOrder(supabase, biz.businessId, order.id);
+      if (fresh?.status === "confirmed") {
+        return { status: "already_confirmed", transactionId: fresh.transaction_id ?? "" };
+      }
+      if (fresh?.status === "cancelled") {
+        return { status: "error", message: "Pesanan ini sudah dibatalkan." };
+      }
+      return { status: "error", message: CONFIRM_ERROR };
+    }
+  }
+
   // ---------- buat transaksi (request_id = order.id → idempotent) ----------
   const payload = buildOrderTransactionPayload(draft, biz.businessId, order.id);
   const { data: inserted, error: insertError } = await supabase
@@ -174,6 +221,10 @@ export async function confirmOrderAction(orderId: string): Promise<OrderActionRe
         { route: "pesanan/actions", table: "transactions", op: "insert", step: "konfirmasi order" },
         insertError
       );
+      // Kompensasi: transaksi tidak tercatat → kembalikan klaim agar order
+      // bisa dikonfirmasi ulang / dibatalkan. Bila gagal juga, order tetap
+      // confirmed tanpa transaction_id dan konfirmasi ulang memulihkannya.
+      if (!resuming) await revertClaim(supabase, biz.businessId, order.id);
       return { status: "error", message: CONFIRM_ERROR };
     }
     // Replay: request_id (order.id) sudah dipakai → ambil transaksi lama
@@ -204,38 +255,46 @@ export async function confirmOrderAction(orderId: string): Promise<OrderActionRe
     return { status: "error", message: CONFIRM_ERROR };
   }
 
-  // ---------- tandai order confirmed (guard status pending) ----------
-  const { data: updated, error: updateError } = await supabase
+  // ---------- tautkan transaksi ke order (sudah confirmed) ----------
+  const { error: linkError } = await supabase
     .from("orders")
-    .update({ status: "confirmed", transaction_id: transactionId })
+    .update({ transaction_id: transactionId })
     .eq("business_id", biz.businessId)
     .eq("id", order.id)
-    .eq("status", "pending")
-    .select("id")
-    .maybeSingle();
+    .eq("status", "confirmed");
 
-  if (updateError) {
+  if (linkError) {
+    // Transaksi SUDAH tercatat — jangan laporkan gagal. Order tanpa
+    // transaction_id dipulihkan lewat konfirmasi ulang (self-heal).
     logDbError(
-      { route: "pesanan/actions", table: "orders", op: "update", step: "tandai confirmed" },
-      updateError
+      { route: "pesanan/actions", table: "orders", op: "update", step: "tautkan transaksi" },
+      linkError
     );
-    return { status: "error", message: CONFIRM_ERROR };
-  }
-
-  if (!updated) {
-    // Race: status berubah saat proses — cek kondisi akhir
-    const fresh = await fetchOwnedOrder(supabase, biz.businessId, order.id);
-    if (fresh?.status === "confirmed") {
-      return {
-        status: "already_confirmed",
-        transactionId: fresh.transaction_id ?? transactionId,
-      };
-    }
-    return { status: "error", message: CONFIRM_ERROR };
   }
 
   revalidatePath("/", "layout");
   return { status: "confirmed", transactionId, total: transactionTotal };
+}
+
+/** Kembalikan klaim confirmed → pending (hanya bila belum tertaut transaksi). */
+async function revertClaim(
+  supabase: ServerClient,
+  businessId: string,
+  orderId: string
+): Promise<void> {
+  const { error } = await supabase
+    .from("orders")
+    .update({ status: "pending" })
+    .eq("business_id", businessId)
+    .eq("id", orderId)
+    .eq("status", "confirmed")
+    .is("transaction_id", null);
+  if (error) {
+    logDbError(
+      { route: "pesanan/actions", table: "orders", op: "update", step: "kembalikan klaim" },
+      error
+    );
+  }
 }
 
 /**

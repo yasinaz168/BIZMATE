@@ -2,6 +2,33 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-04 — Perbaikan keamanan hasil audit P1
+
+- **`POST /api/assistant/stt` kini wajib login + rate limit.** Sebelumnya
+  route tidak memanggil `auth.getUser()` (middleware tidak menjaga `/api`)
+  sehingga siapa pun bisa mengunggah audio dan menghabiskan kuota provider
+  STT. Sekarang: 401 tanpa sesi → rate limit scope baru `stt`
+  (10/menit + 100/hari per user, 429 + `Retry-After`) → baru body dibaca.
+  Body bukan multipart → 400. Test baru `stt/route.test.ts`.
+- **`POST /api/assistant/process` dihapus.** Tidak dipakai UI; delegasinya
+  mem-`fetch` URL dari header `Host`/`x-forwarded-proto` sambil meneruskan
+  cookie (risiko SSRF di balik proxy). Scope rate limit `assistant` ikut
+  dihapus.
+- **Rate limit fail-closed untuk scope AI berbayar** (`chat`, `order`,
+  `ocr`, `stt`) bila Upstash error saat runtime (429, `Retry-After` 30 dtk).
+  Scope `save` & `password` tetap fail-open. Tanpa env Upstash perilaku
+  tidak berubah (nonaktif).
+- **Race konfirmasi vs batal pesanan diperbaiki** (`pesanan/actions.ts`).
+  Dulu transaksi dibuat sebelum status order diubah — "Batalkan" di sela
+  keduanya menghasilkan order `cancelled` dengan transaksi tetap tercatat.
+  Kini status diklaim `pending → confirmed` dulu (UPDATE bersyarat atomik),
+  baru transaksi dibuat; insert gagal → klaim dikembalikan. Order
+  `confirmed` tanpa `transaction_id` dapat dipulihkan lewat tombol baru
+  "Selesaikan Konfirmasi" (idempotent via `request_id`). Test baru
+  `pesanan/actions.test.ts`; mock Supabase mendukung `.is()`.
+- `npm test` 63 file / 779 test lulus; `npx tsc --noEmit` & `npm run build`
+  sukses. Tanpa migration DB.
+
 ## 2026-12-03 — Lupa kata sandi + ganti kata sandi di Pengaturan
 
 - Login: tautan "Lupa kata sandi?" → `/lupa-password` → email berisi

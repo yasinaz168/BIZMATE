@@ -41,7 +41,7 @@ upload ke `/api/assistant/nota`).
 | **Supabase** | Selalu | Auth + PostgreSQL + RLS + RPC. Wajib. |
 | **LLM API** (OpenAI-compatible) | AI chat, order, OCR `llm-vision` | Opsional — tanpa key → Mode Simulasi. OCR butuh model yang mendukung gambar. |
 | **Google Cloud Vision** | OCR provider `google-vision` | Opsional — butuh service account + billing. |
-| **Upstash Redis** | Rate limiting | Opsional — tanpa → fail-open (nonaktif). |
+| **Upstash Redis** | Rate limiting | Opsional untuk dev — tanpa → nonaktif. WAJIB di produksi. Error runtime → scope AI fail-closed. |
 | **Vercel** | Hosting | Deployment + env vars + logs. |
 
 ## Environment Variables
