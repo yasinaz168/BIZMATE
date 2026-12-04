@@ -157,6 +157,18 @@ export function OrderList({ orders }: { orders: OrderView[] }) {
                   </Button>
                 </>
               )}
+              {order.status === "confirmed" && !order.transactionId && (
+                // Proses konfirmasi sebelumnya terputus sebelum transaksi
+                // tertaut — konfirmasi ulang aman (idempotent, self-heal).
+                <Button
+                  size="sm"
+                  disabled={busyId !== null || !order.draftValid}
+                  onClick={() => void run(order.id, "confirm")}
+                >
+                  {busyId === order.id ? <Loader2 className="animate-spin" /> : <CircleCheck />}
+                  Selesaikan Konfirmasi
+                </Button>
+              )}
               {order.status === "confirmed" && order.transactionId && (
                 <Link
                   href={`/transaksi/${encodeURIComponent(order.transactionId)}`}

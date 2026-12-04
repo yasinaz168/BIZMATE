@@ -5,15 +5,16 @@ Tiga subsistem AI: **LLM chat** (transaksi via percakapan), **OCR**
 tanpa kredensial, aplikasi tetap berjalan dengan mode simulasi yang
 berlabel jujur.
 
-## Unified AI Processing Layer
+## Endpoint AI
 
-Entrypoint tunggal untuk semua input AI: `POST /api/assistant/process`.
+Klien memanggil endpoint per jenis input secara langsung:
+`/api/assistant/chat` (LLM), `/api/assistant/nota` (OCR),
+`/api/assistant/stt` (STT), `/api/assistant/orders` (order). Masing-masing
+menegakkan auth + rate limit sendiri.
 
-- `type: "text"` → delegasi ke `/api/assistant/chat` (LLM)
-- `type: "image"` → delegasi ke `/api/assistant/nota` (OCR)
-- `type: "audio"` → delegasi ke `/api/assistant/stt` (STT)
-
-Keuntungan: satu rate limit, satu monitoring, lebih mudah debug.
+`POST /api/assistant/process` (lapisan delegasi) dihapus pada audit
+keamanan 2026-12-04 — tidak dipakai UI dan delegasi via `fetch` ke host
+dari header request berisiko SSRF.
 
 ## 1. LLM Chat Assistant
 
@@ -133,9 +134,11 @@ konfirmasi user → transaksi `source='ai_order'`.
   UUID idempotency (`orders_business_request_uidx`), status selalu
   `pending` — TIDAK menulis transactions.
 - Konversi → transaksi: `buildOrderTransactionPayload`
-  (`src/lib/orders/confirm.ts`) + `confirmOrderAction` — insert
-  `transactions` dengan `request_id = order.id` (idempotency kedua)
-  lalu guard `.eq("status","pending")` menandai order confirmed.
+  (`src/lib/orders/confirm.ts`) + `confirmOrderAction` — klaim status
+  pending → confirmed DULU (guard `.eq("status","pending")`, anti race
+  dengan pembatalan), lalu insert `transactions` dengan
+  `request_id = order.id` (idempotency kedua) dan tautkan
+  `transaction_id`. Insert gagal → klaim dikembalikan ke pending.
 
 ```mermaid
 flowchart LR
@@ -179,9 +182,9 @@ saja — tidak pernah `NEXT_PUBLIC_`.
 
 ### API
 
-- `POST /api/assistant/stt`: multipart `audio` → auth → validasi ukuran
+- `POST /api/assistant/stt`: auth (401) → rate limit scope `stt`
+  (10/menit + 100/hari, 429) → multipart `audio` → validasi ukuran
   ≤25MB, MIME → provider → `{provider, simulation, text, warnings[]}`.
-  Rate limit bila perlu (opsional).
 
 ### UI
 

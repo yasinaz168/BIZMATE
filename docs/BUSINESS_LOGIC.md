@@ -103,14 +103,20 @@ dibuktikan dari kode ditandai **UNKNOWN**.
   hasil diberi label simulasi di UI.
 - Konteks: maksimal **14 pesan terakhir** (user+assistant) per
   percakapan; percakapan baru dibuat otomatis per bisnis.
-- Rate limit: 10 chat/menit + 200/hari per user (Upstash; **fail-open**
-  bila Redis tidak dikonfigurasi).
+- Rate limit: 10 chat/menit + 200/hari per user (Upstash; nonaktif
+  bila Redis tidak dikonfigurasi; **fail-closed** bila Redis error).
 
 ## 5b. AI Order Intelligence (Pesanan)
 
 - Pesan customer → parser AI/simulasi → **draft order** di tabel
   `orders` (status `pending`). Order BUKAN transaksi — ia hanya intent
   terstruktur + audit (`raw_message`).
+- **Konfirmasi vs batal**: status order diklaim `pending → confirmed`
+  SEBELUM transaksi dibuat; pembatalan memakai guard `pending` yang
+  sama, sehingga order `cancelled` tidak pernah punya transaksi
+  tercatat. Order `confirmed` tanpa `transaction_id` (proses terputus)
+  ditampilkan tombol "Selesaikan Konfirmasi" yang melanjutkan secara
+  idempotent.
 - **Konfirmasi wajib**: `confirmOrderAction` memvalidasi ulang
   `parsed_items` dari DB (`validateOrderDraft`), menghitung ulang
   total, lalu insert SATU transaksi income `source='ai_order'`,

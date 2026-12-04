@@ -29,8 +29,10 @@ Dikelompokkan per domain.
   Selalu berlabel, tetapi akurasi terbatas pada pola yang dikenal.
 - **Konteks AI terbatas 14 pesan** — percakapan panjang kehilangan
   konteks awal.
-- **Rate limit fail-open**: tanpa Upstash, tidak ada pembatasan AI —
-  bisa boros biaya LLM bila `LLM_API_KEY` diisi tapi Redis tidak.
+- **Rate limit nonaktif tanpa Upstash**: tanpa env Upstash, tidak ada
+  pembatasan AI — bisa boros biaya LLM bila `LLM_API_KEY` diisi tapi
+  Redis tidak. (Bila Upstash dikonfigurasi tapi error saat runtime,
+  scope AI fail-closed.)
 - **1 user = 1 bisnis** (`owner_id UNIQUE`) — tidak bisa punya dua
   usaha dalam satu akun.
 - **Stok hanya berkurang via POS** — transaksi manual/AI tidak

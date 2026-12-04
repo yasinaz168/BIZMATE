@@ -43,6 +43,7 @@ export interface RecordedRpc {
 type MockQuery = {
   select: () => MockQuery;
   eq: () => MockQuery;
+  is: () => MockQuery;
   gte: () => MockQuery;
   in: () => MockQuery;
   order: () => MockQuery;
@@ -92,6 +93,7 @@ export function makeMockSupabase(results: QueryResult[]): MockSupabase {
     const chain: MockQuery = {
       select: () => chain,
       eq: () => chain,
+      is: () => chain,
       gte: () => chain,
       in: () => chain,
       order: () => chain,

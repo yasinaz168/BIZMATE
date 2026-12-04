@@ -119,8 +119,14 @@ describe("retryAfterFromReset", () => {
   });
 });
 
-describe("checkRateLimitWith — FAIL-OPEN saat limiter error", () => {
+describe("checkRateLimitWith — perilaku saat limiter error", () => {
   let errorSpy: ReturnType<typeof vi.spyOn>;
+
+  const broken: RateWindow = {
+    limit: async () => {
+      throw new Error("Redis down untuk user user-123-RAHASIA");
+    },
+  };
 
   beforeEach(() => {
     errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -129,15 +135,27 @@ describe("checkRateLimitWith — FAIL-OPEN saat limiter error", () => {
     errorSpy.mockRestore();
   });
 
-  it("jendela melempar error → permintaan DITERUSKAN + log aman", async () => {
-    const broken: RateWindow = {
-      limit: async () => {
-        throw new Error("Redis down untuk user user-123-RAHASIA");
-      },
-    };
+  it.each(["chat", "order", "ocr", "stt"] as const)(
+    "scope AI berbayar %s → FAIL-CLOSED (ditolak) dengan Retry-After",
+    async (scope) => {
+      const res = await checkRateLimitWith(scope, USER_ID, [broken]);
+      expect(res.allowed).toBe(false);
+      expect(res.outcome).toBe("error");
+      expect(res.retryAfterSeconds).toBeGreaterThan(1);
+    }
+  );
 
+  it.each(["save", "password"] as const)(
+    "scope %s → FAIL-OPEN (diteruskan)",
+    async (scope) => {
+      const res = await checkRateLimitWith(scope, USER_ID, [broken]);
+      expect(res.allowed).toBe(true);
+      expect(res.outcome).toBe("error");
+    }
+  );
+
+  it("log aman: tanpa user id & pesan error mentah", async () => {
     const res = await checkRateLimitWith("chat", USER_ID, [broken]);
-    expect(res.allowed).toBe(true); // fail-open
     expect(res.outcome).toBe("error");
 
     const log = errorSpy.mock.calls

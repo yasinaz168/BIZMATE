@@ -26,8 +26,12 @@ import { logRateLimitEvent } from "@/lib/server-log";
  * FAIL-SAFE:
  * - Tanpa konfigurasi (env Upstash kosong / RATE_LIMIT_DISABLED) →
  *   nonaktif: aplikasi lokal & unit test berjalan seperti sebelumnya.
- * - Upstash error/timeout saat runtime → FAIL-OPEN (permintaan diteruskan)
- *   + log aman `rate_limit` outcome "error" — ketersediaan diutamakan.
+ * - Upstash error/timeout saat runtime:
+ *   - scope AI berbayar (chat, order, ocr, stt) → FAIL-CLOSED (ditolak)
+ *     + log aman. Tanpa limiter, satu akun bisa menghabiskan kuota/biaya
+ *     provider LLM/OCR/STT tanpa batas selama Redis bermasalah.
+ *   - scope lain (save, password) → FAIL-OPEN (diteruskan) + log aman —
+ *     pencatatan transaksi & reset sandi tidak ikut lumpuh.
  *
  * Logging AMAN (logRateLimitEvent): hanya scope/outcome/retry_after —
  * tanpa user id, isi pesan, body, atau secret.
@@ -108,7 +112,21 @@ function isConfigured(): boolean {
 let cachedWindows: Partial<Record<RateLimitScope, RateWindow[]>> | null = null;
 let disabledLogged = false;
 
-export type RateLimitScope = "chat" | "save" | "order" | "assistant" | "ocr" | "password";
+export type RateLimitScope = "chat" | "save" | "order" | "ocr" | "stt" | "password";
+
+/**
+ * Scope yang memanggil provider AI berbayar → FAIL-CLOSED saat limiter
+ * error (lihat catatan FAIL-SAFE di atas).
+ */
+const FAIL_CLOSED_SCOPES: ReadonlySet<RateLimitScope> = new Set<RateLimitScope>([
+  "chat",
+  "order",
+  "ocr",
+  "stt",
+]);
+
+/** Saran Retry-After saat limiter error pada scope fail-closed. */
+const LIMITER_ERROR_RETRY_SECONDS = 30;
 
 /**
  * Jendela per scope (dibuat sekali per proses).
@@ -118,6 +136,8 @@ export type RateLimitScope = "chat" | "save" | "order" | "assistant" | "ocr" | "
  *   biaya setara chat)
  * - ocr  : 10/menit + 100/hari (scan foto nota — panggilan model vision
  *   lebih mahal dari chat teks; nota per hari UMKM jarang > 100)
+ * - stt  : 10/menit + 100/hari (transkrip suara — provider berbayar
+ *   per menit audio)
  * - password: 5/10 menit + 20/hari (ganti kata sandi & minta link reset —
  *   mencegah tebak kata sandi lama berulang dan spam email reset)
  */
@@ -160,16 +180,16 @@ function getWindows(scope: RateLimitScope): RateWindow[] {
           prefix: "bizmate:rl:order:day",
         }),
       ],
-      assistant: [
+      stt: [
         new Ratelimit({
           redis,
           limiter: Ratelimit.slidingWindow(10, "60 s"),
-          prefix: "bizmate:rl:assistant:min",
+          prefix: "bizmate:rl:stt:min",
         }),
         new Ratelimit({
           redis,
-          limiter: Ratelimit.slidingWindow(200, "24 h"),
-          prefix: "bizmate:rl:assistant:day",
+          limiter: Ratelimit.slidingWindow(100, "24 h"),
+          prefix: "bizmate:rl:stt:day",
         }),
       ],
       ocr: [
@@ -205,7 +225,8 @@ function getWindows(scope: RateLimitScope): RateWindow[] {
 /**
  * Periksa rate limit untuk scope & pengguna tertentu.
  * - Tanpa konfigurasi → outcome "disabled", permintaan diteruskan.
- * - Upstash error → FAIL-OPEN (outcome "error") + log aman.
+ * - Upstash error → outcome "error" + log aman; FAIL-CLOSED untuk scope
+ *   AI berbayar (FAIL_CLOSED_SCOPES), FAIL-OPEN untuk scope lain.
  * - Identifier internal: `{scope}:{userId}` — tidak pernah dicetak ke log.
  */
 export async function checkRateLimit(
@@ -224,7 +245,8 @@ export async function checkRateLimit(
 
 /**
  * Variasi dengan jendela injeksi (dipakai unit test) — perilaku identik
- * checkRateLimit: setiap error limiter → FAIL-OPEN + log aman.
+ * checkRateLimit: error limiter → FAIL-CLOSED (scope AI berbayar) atau
+ * FAIL-OPEN (scope lain) + log aman.
  */
 export async function checkRateLimitWith(
   scope: RateLimitScope,
@@ -234,8 +256,12 @@ export async function checkRateLimitWith(
   try {
     return await evaluateWindows(windows, `${scope}:${userId}`);
   } catch {
-    // FAIL-OPEN: limiter bermasalah jangan sampai menurunkan aplikasi.
     logRateLimitEvent({ scope, outcome: "error" });
+    if (FAIL_CLOSED_SCOPES.has(scope)) {
+      // FAIL-CLOSED: tanpa limiter, panggilan provider berbayar tak terbatas.
+      return { allowed: false, outcome: "error", retryAfterSeconds: LIMITER_ERROR_RETRY_SECONDS };
+    }
+    // FAIL-OPEN: limiter bermasalah jangan sampai menurunkan aplikasi.
     return { allowed: true, outcome: "error", retryAfterSeconds: MIN_RETRY_SECONDS };
   }
 }
