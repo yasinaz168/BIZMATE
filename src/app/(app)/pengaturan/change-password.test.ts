@@ -36,7 +36,8 @@ vi.mock("@/lib/supabase/verify-password", () => ({
     return h.verify;
   },
 }));
-vi.mock("@/lib/rate-limit", () => ({
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   checkRateLimit: async () => ({ allowed: h.limitAllowed, outcome: "ok", retryAfterSeconds: 1 }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

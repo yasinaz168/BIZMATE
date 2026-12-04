@@ -6,7 +6,7 @@ import { createToolkit } from "@/lib/ai/tools";
 import { buildPreviewReply } from "@/lib/ai/reply";
 import { findUngroundedAmounts } from "@/lib/ai/grounding";
 import { validateTransaction } from "@/lib/ai/validate";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { logAppError, logDbError } from "@/lib/server-log";
 import type {
   AiStatus,
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
   const rate = await checkRateLimit("chat", user.id);
   if (!rate.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak permintaan. Coba lagi dalam beberapa saat." },
+      { error: rateLimitMessage(rate, "Terlalu banyak permintaan. Coba lagi dalam beberapa saat.") },
       {
         status: 429,
         headers: { "Retry-After": String(rate.retryAfterSeconds) },

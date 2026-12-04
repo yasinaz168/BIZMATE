@@ -79,6 +79,8 @@ flowchart TB
 - **Redis error saat runtime**: scope AI berbayar (`chat`, `order`,
   `ocr`, `stt`) **fail-closed** (429, `Retry-After` 30 dtk) agar biaya
   provider tidak tak terbatas; scope `save` & `password` fail-open.
+  Pesan penolakan karena limiter error: "Layanan AI sedang sibuk…"
+  (`rateLimitMessage`), bukan pesan kuota.
 - Scope `stt`: 10/menit + 100/hari per user (route juga wajib login —
   middleware tidak menjaga `/api`, setiap API route cek sesi sendiri).
 - `Retry-After` header pada 429.

@@ -3,6 +3,8 @@ import {
   checkRateLimit,
   checkRateLimitWith,
   evaluateWindows,
+  LIMITER_UNAVAILABLE_MESSAGE,
+  rateLimitMessage,
   retryAfterFromReset,
   type RateWindow,
   type WindowCheck,
@@ -165,6 +167,24 @@ describe("checkRateLimitWith — perilaku saat limiter error", () => {
     expect(log).toContain("error");
     expect(log).not.toContain(USER_ID); // tanpa user id
     expect(log).not.toContain("Redis down"); // tanpa pesan error mentah
+  });
+});
+
+describe("rateLimitMessage — pesan jujur", () => {
+  it("limiter error → pesan layanan sibuk, bukan 'terlalu banyak'", () => {
+    const msg = rateLimitMessage(
+      { allowed: false, outcome: "error", retryAfterSeconds: 30 },
+      "Terlalu banyak permintaan."
+    );
+    expect(msg).toBe(LIMITER_UNAVAILABLE_MESSAGE);
+  });
+
+  it("kuota habis → pesan kuota asli", () => {
+    const msg = rateLimitMessage(
+      { allowed: false, outcome: "blocked", retryAfterSeconds: 5 },
+      "Terlalu banyak permintaan."
+    );
+    expect(msg).toBe("Terlalu banyak permintaan.");
   });
 });
 
