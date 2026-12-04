@@ -23,7 +23,8 @@ vi.mock("@/lib/supabase/config", () => ({
 vi.mock("next/cache", () => ({
   revalidatePath: vi.fn(),
 }));
-vi.mock("@/lib/rate-limit", () => ({
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   checkRateLimit: async () => {
     holder.rateCalls += 1;
     return { allowed: true, outcome: "ok", retryAfterSeconds: 30 };

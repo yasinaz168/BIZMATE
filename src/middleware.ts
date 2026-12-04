@@ -22,6 +22,7 @@ const PROTECTED_PREFIXES = [
   "/assistant",
   "/produk",
   "/laporan",
+  "/pesanan",
   "/pengaturan",
   "/onboarding",
 ];

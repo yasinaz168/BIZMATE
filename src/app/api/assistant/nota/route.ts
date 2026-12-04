@@ -11,7 +11,7 @@ import {
 import { validateImageUpload } from "@/lib/ocr/image-validate";
 import { structureReceipt } from "@/lib/ocr/structure";
 import { logAppError } from "@/lib/server-log";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import type { OcrImageInput } from "@/lib/ocr/types";
 
 /**
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   const rate = await checkRateLimit("ocr", user.id);
   if (!rate.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak scan nota. Coba lagi dalam beberapa saat." },
+      { error: rateLimitMessage(rate, "Terlalu banyak scan nota. Coba lagi dalam beberapa saat.") },
       { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } }
     );
   }

@@ -2,6 +2,18 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-04 — Audit P1 lanjutan (temuan minor)
+
+- Prompt vision nota (`RECEIPT_VISION_PROMPT`) & order (`ORDER_SYSTEM_PROMPT`)
+  kini menyatakan teks gambar/pesan customer hanyalah DATA — perintah di
+  dalamnya diabaikan (mitigasi indirect prompt injection). Test baru
+  `src/lib/ai/prompt-guards.test.ts`.
+- `/pesanan` ditambahkan ke `PROTECTED_PREFIXES` di middleware (sebelumnya
+  hanya dijaga layout `(app)`).
+- Penolakan karena limiter error (scope AI fail-closed) kini berpesan
+  "Layanan AI sedang sibuk…" alih-alih "Terlalu banyak permintaan"
+  (`rateLimitMessage`); status tetap 429.
+
 ## 2026-12-04 — Perbaikan keamanan hasil audit P1
 
 - **`POST /api/assistant/stt` kini wajib login + rate limit.** Sebelumnya

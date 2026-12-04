@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { registerSttProviders, MAX_STT_AUDIO_BYTES, ALLOWED_STT_MIME_TYPES } from "@/lib/stt/registry";
 import { logAppError } from "@/lib/server-log";
 
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   const rate = await checkRateLimit("stt", user.id);
   if (!rate.allowed) {
     return NextResponse.json(
-      { error: "Terlalu banyak permintaan. Coba lagi dalam beberapa saat." },
+      { error: rateLimitMessage(rate, "Terlalu banyak permintaan. Coba lagi dalam beberapa saat.") },
       {
         status: 429,
         headers: { "Retry-After": String(rate.retryAfterSeconds) },

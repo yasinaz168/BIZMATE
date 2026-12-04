@@ -16,7 +16,8 @@ const holder = vi.hoisted(() => ({
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => holder.client }));
 vi.mock("@/lib/supabase/config", () => ({ isSupabaseConfigured: () => true }));
-vi.mock("@/lib/rate-limit", () => ({
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
   checkRateLimit: async (scope: string) => {
     holder.scopes.push(scope);
     return holder.allowed

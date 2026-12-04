@@ -128,6 +128,18 @@ const FAIL_CLOSED_SCOPES: ReadonlySet<RateLimitScope> = new Set<RateLimitScope>(
 /** Saran Retry-After saat limiter error pada scope fail-closed. */
 const LIMITER_ERROR_RETRY_SECONDS = 30;
 
+/** Pesan saat ditolak karena limiter error (bukan karena pengguna spam). */
+export const LIMITER_UNAVAILABLE_MESSAGE =
+  "Layanan AI sedang sibuk. Coba lagi dalam beberapa saat.";
+
+/**
+ * Pesan penolakan yang jujur: limiter error (fail-closed) ≠ kuota habis.
+ * Status HTTP tetap 429 agar penanganan klien tidak berubah.
+ */
+export function rateLimitMessage(decision: RateLimitDecision, quotaMessage: string): string {
+  return decision.outcome === "error" ? LIMITER_UNAVAILABLE_MESSAGE : quotaMessage;
+}
+
 /**
  * Jendela per scope (dibuat sekali per proses).
  * - chat : 10/menit + 200/hari (dua jendela sliding window; menit dulu)
