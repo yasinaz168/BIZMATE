@@ -2,6 +2,19 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-05 — Kartu dashboard bisa diklik & dialog edit produk
+
+- 4 kartu statistik dashboard (penjualan hari ini, penjualan bulan ini,
+  transaksi bulan ini, pengeluaran bulan ini) kini membuka `/transaksi`
+  dengan filter yang sama dengan cara angkanya dihitung (kalender
+  Jakarta, status `completed`). `StatCard` menerima prop `href` opsional.
+  Helper murni + test: `src/lib/dashboard/stat-links.ts`.
+- Edit produk kini membuka dialog di tengah layar
+  (`produk/product-edit-dialog.tsx`, portal + Escape/klik latar untuk
+  menutup), bukan form di atas tabel yang harus dicari dengan menggulir.
+  Form tambah produk tetap inline. Validasi & simpan tidak berubah
+  (`updateProductAction`).
+
 ## 2026-12-04 — Audit P1 lanjutan (temuan minor)
 
 - Prompt vision nota (`RECEIPT_VISION_PROMPT`) & order (`ORDER_SYSTEM_PROMPT`)

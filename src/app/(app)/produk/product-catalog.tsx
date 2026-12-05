@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CircleAlert,
@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
 import { setProductActiveAction } from "./actions";
 import { ProductForm } from "./product-form";
+import { ProductEditDialog } from "./product-edit-dialog";
 
 /**
  * KATALOG PRODUK (client) — Tahap P3.
@@ -37,7 +38,8 @@ import { ProductForm } from "./product-form";
  * - Pencarian nama (filter instan di sisi klien atas data milik bisnis
  *   yang sudah dimuat server).
  * - Tabel rapi untuk desktop, kartu responsif untuk mobile.
- * - Form tambah/edit (ProductForm + server action P2).
+ * - Form tambah (inline di atas) & edit (dialog di tengah layar, tanpa
+ *   perlu menggulir) — keduanya ProductForm + server action P2.
  * - Tombol aktif/nonaktif via setProductActiveAction — nonaktifkan
  *   WAJIB dikonfirmasi; tidak ada penghapusan permanen.
  * - Loading (pending), empty state, error state, success feedback.
@@ -98,6 +100,17 @@ export function ProductCatalog({ products }: { products: Product[] }) {
 
   const isFormOpen = formMode !== "closed";
 
+  // Stabil (useCallback) — dipakai sebagai dependensi efek di form & dialog
+  const closeForm = useCallback(() => setFormMode("closed"), []);
+  const handleFormSuccess = useCallback(
+    (message: string) => {
+      setFormMode("closed");
+      setNotice({ type: "success", text: message });
+      router.refresh();
+    },
+    [router]
+  );
+
   return (
     <div className="space-y-4">
       {/* Umpan balik (sukses/error) */}
@@ -130,16 +143,21 @@ export function ProductCatalog({ products }: { products: Product[] }) {
         </div>
       )}
 
-      {/* Form tambah / edit */}
-      {isFormOpen && (
+      {/* Form tambah — inline di atas, dekat tombol "Tambah Produk" */}
+      {formMode === "create" && (
         <ProductForm
-          mode={editing ? { edit: editing } : "create"}
-          onSuccess={(message) => {
-            setFormMode("closed");
-            setNotice({ type: "success", text: message });
-            router.refresh();
-          }}
-          onCancel={() => setFormMode("closed")}
+          mode="create"
+          onSuccess={handleFormSuccess}
+          onCancel={closeForm}
+        />
+      )}
+
+      {/* Form edit — dialog di tengah layar, langsung terlihat dari baris mana pun */}
+      {editing && (
+        <ProductEditDialog
+          product={editing}
+          onSuccess={handleFormSuccess}
+          onClose={closeForm}
         />
       )}
 

@@ -22,6 +22,8 @@ import { formatIDR } from "@/lib/format";
 import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { getDashboardData, fetchMonthRows } from "@/lib/dashboard-data";
 import { buildAutoInsight } from "@/lib/insight";
+import { dashboardStatHrefs } from "@/lib/dashboard/stat-links";
+import { jakartaTodayISO } from "@/lib/time";
 
 export const metadata = { title: "Dashboard" };
 
@@ -78,6 +80,8 @@ export default async function DashboardPage() {
     : dayLabelNow();
 
   const insight = buildAutoInsight(monthRows);
+  // Kartu statistik → /transaksi dengan filter yang sama dengan perhitungannya
+  const statHrefs = dashboardStatHrefs(jakartaTodayISO());
   const monthLabelNow = new Intl.DateTimeFormat("id-ID", { month: "long" }).format(new Date());
 
   return (
@@ -134,18 +138,21 @@ export default async function DashboardPage() {
       <section aria-label="Ringkasan bisnis" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="Penjualan Hari Ini"
+          href={statHrefs.todaySales}
           value={formatIDR(data.todaySales)}
           icon={Wallet}
           hint="Pemasukan tercatat hari ini"
         />
         <StatCard
           label="Penjualan Bulan Ini"
+          href={statHrefs.monthSales}
           value={formatIDR(data.monthSales)}
           icon={TrendingUp}
           hint={`${monthLabelNow} — semua metode bayar`}
         />
         <StatCard
           label="Transaksi Bulan Ini"
+          href={statHrefs.monthTransactions}
           value={`${data.monthTransactions}`}
           icon={ReceiptText}
           tone="neutral"
@@ -153,6 +160,7 @@ export default async function DashboardPage() {
         />
         <StatCard
           label="Pengeluaran Bulan Ini"
+          href={statHrefs.monthExpenses}
           value={formatIDR(data.monthExpenses)}
           icon={TrendingDown}
           tone="expense"

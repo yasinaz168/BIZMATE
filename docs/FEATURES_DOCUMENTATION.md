@@ -43,7 +43,9 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   `src/lib/dashboard-data.ts` + `src/lib/insight.ts`.
 - **Isi**:
   - Stat cards: penjualan hari ini, bulan ini, jumlah transaksi bulan
-    ini, pengeluaran.
+    ini, pengeluaran. Tiap kartu bisa diklik → `/transaksi` dengan filter
+    yang sama dengan perhitungannya (tanggal Jakarta, jenis, status
+    `completed`) — `src/lib/dashboard/stat-links.ts`.
   - Grafik tren 14 hari (Recharts `AreaChart`).
   - Top produk terjual.
   - 6 transaksi terbaru.
@@ -113,7 +115,9 @@ VERIFIED berarti kode + test/implementasi nyata ada — bukan sekadar UI.
   `src/lib/products/{validate,format,actions}.ts`.
 - **Fitur**: list produk (semua milik bisnis), search, tambah, edit,
   toggle `is_active` (nonaktif = tidak dijual di kasir), stat cards
-  (total/aktif/nonaktif).
+  (total/aktif/nonaktif). Form tambah tampil inline di atas daftar;
+  form edit tampil sebagai dialog di tengah layar
+  (`product-edit-dialog.tsx`) agar tidak perlu menggulir ke atas.
 - **Field**: name (1–160), category (≤80), selling_price (≥0),
   unit_cost (opsional ≥0), stock (opsional ≥0, NULL = tak dilacak),
   unit (≤40), is_active.
