@@ -294,9 +294,13 @@ export function ProductCatalog({ products }: { products: Product[] }) {
                             <SquarePen />
                             Edit
                           </Button>
+                          {/* Lebar tetap: "Aktifkan" lebih pendek dari
+                              "Nonaktifkan" — tanpa ini tombol Edit bergeser
+                              dan kolom aksi tidak sejajar antar baris. */}
                           <Button
                             size="sm"
                             variant="outline"
+                            className="w-36"
                             disabled={togglingId === product.id}
                             onClick={() => handleToggle(product)}
                           >
