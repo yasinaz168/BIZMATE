@@ -6,6 +6,7 @@ import {
   jakartaTodayISO,
   toJakartaDayISO,
 } from "@/lib/time";
+import { getPaymentLabel } from "@/lib/format";
 
 /**
  * LAPORAN (Tahap 6) — logika murni, tanpa Supabase/React sehingga mudah diuji.
@@ -17,7 +18,7 @@ export type ReportRangeKey = "7d" | "30d" | "this-month" | "last-month" | "custo
 
 /** Filter tambahan laporan (opsional) */
 export const REPORT_PAYMENT_FILTERS = ["cash", "transfer", "qris", "ewallet"] as const;
-export const REPORT_SOURCE_FILTERS = ["pos", "ai_chat", "receipt_scan", "manual"] as const;
+export const REPORT_SOURCE_FILTERS = ["pos", "ai_chat", "ai_order", "receipt_scan", "manual"] as const;
 
 export interface ReportFilters {
   payment: (typeof REPORT_PAYMENT_FILTERS)[number] | null;
@@ -443,10 +444,14 @@ export function buildReport(rows: ReportRow[], range: ReportRange): ReportData {
 function csvCell(value: unknown): string {
   let text = String(value ?? "");
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** Baris transaksi → teks CSV (dibuka benar di Excel: BOM ditambahkan pemanggil) */
+/**
+ * Baris transaksi → teks CSV (BOM ditambahkan pemanggil). Pemisah `;` karena
+ * Excel berlokal Indonesia memakai koma sebagai tanda desimal: file berpemisah
+ * koma terbuka menumpuk di satu kolom.
+ */
 export function transactionsToCsv(
   rows: Array<ReportRow & { id?: string }>
 ): string {
@@ -457,11 +462,11 @@ export function transactionsToCsv(
       r.type === "income" ? "Pemasukan" : "Pengeluaran",
       r.title,
       r.quantity ?? 1,
-      r.payment_method ?? "",
+      r.payment_method ? getPaymentLabel(r.payment_method) : "",
       Math.round(Number(r.total) || 0),
     ]
       .map(csvCell)
-      .join(",")
+      .join(";")
   );
-  return [header.join(","), ...lines].join("\r\n");
+  return [header.join(";"), ...lines].join("\r\n");
 }

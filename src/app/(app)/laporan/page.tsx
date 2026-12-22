@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -50,6 +51,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const SOURCE_LABELS: Record<string, string> = {
   pos: "Kasir (POS)",
   ai_chat: "AI Chat",
+  ai_order: "Pesanan AI",
   receipt_scan: "Foto Nota",
   manual: "Input Manual",
 };
@@ -289,7 +291,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Sear
           ))}
         </nav>
 
-        <form action="/laporan" method="get" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Form action="/laporan" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           <div className="space-y-1.5">
             <Label htmlFor="f-from">Dari tanggal</Label>
             <Input id="f-from" name="from" type="date" defaultValue={range.key === "custom" ? range.fromDay : ""} />
@@ -314,6 +316,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Sear
               <option value="">Semua sumber</option>
               <option value="pos">Kasir (POS)</option>
               <option value="ai_chat">AI Chat</option>
+              <option value="ai_order">Pesanan AI</option>
               <option value="receipt_scan">Foto Nota</option>
               <option value="manual">Input Manual</option>
             </Select>
@@ -328,7 +331,7 @@ export default async function LaporanPage({ searchParams }: { searchParams: Sear
               </Link>
             )}
           </div>
-        </form>
+        </Form>
         <p className="text-xs text-muted-foreground">
           Isi tanggal untuk rentang kustom (menggantikan pilihan cepat). Filter metode &amp; sumber memengaruhi
           semua angka di bawah.

@@ -184,12 +184,19 @@ describe("buildReport — pola waktu & sumber", () => {
 });
 
 describe("transactionsToCsv", () => {
-  it("meng-escape koma/kutip dan menetralkan formula", () => {
-    const csv = transactionsToCsv([row({ title: '=HYPERLINK("x"),a' })]);
+  it("meng-escape pemisah/kutip dan menetralkan formula", () => {
+    const csv = transactionsToCsv([row({ title: '=HYPERLINK("x");a' })]);
     const dataLine = csv.split("\r\n")[1];
-    expect(dataLine).toContain("\"'=HYPERLINK(\"\"x\"\"),a\"");
+    expect(dataLine).toContain("\"'=HYPERLINK(\"\"x\"\");a\"");
+  });
+  it("memakai pemisah ; dan label metode Indonesia (Excel id-ID)", () => {
+    const csv = transactionsToCsv([row({ title: "Teh, manis", payment_method: "cash" })]);
+    const cells = csv.split("\r\n")[1].split(";");
+    expect(cells).toHaveLength(6);
+    expect(cells[2]).toBe("Teh, manis");
+    expect(cells[4]).toBe("Tunai");
   });
   it("header selalu ada", () => {
-    expect(transactionsToCsv([]).startsWith("Tanggal,Jenis")).toBe(true);
+    expect(transactionsToCsv([]).startsWith("Tanggal;Jenis")).toBe(true);
   });
 });

@@ -18,6 +18,20 @@ Format: tanggal — deskripsi. Terbaru di atas.
   tombol halaman nonaktif; nama aksesibel kartu statistik & menu profil
   sesuai teks yang tampil; urutan heading di Pengaturan.
 
+## 2026-12-22 — Perbaikan hasil uji fitur
+
+- **Detail transaksi bisa dibuka dari daftar.** Keterangan di `/transaksi`
+  dan "Transaksi terbaru" di dashboard kini menaut ke `/transaksi/[id]`.
+  Sebelumnya struk dan pembatalan hampir tidak terjangkau dari UI.
+- `/transaksi?page=N` di luar rentang menampilkan halaman terakhir, bukan
+  "Gagal memuat transaksi" (PostgREST `PGRST103`).
+- Filter di `/transaksi` dan `/laporan` memakai `next/form`: tidak lagi
+  memuat ulang seluruh halaman.
+- Export CSV laporan memakai pemisah `;` agar terbagi per kolom di Excel
+  berlokal Indonesia; metode bayar memakai label Indonesia.
+- Laporan mengenal sumber "Pesanan AI" (filter dan rincian).
+- Halaman 404 berbahasa Indonesia.
+
 ## 2026-12-22 — Perbaikan insight Lighthouse (landing)
 
 - Font Plus Jakarta Sans kini di-host sendiri lewat `next/font/local` +
