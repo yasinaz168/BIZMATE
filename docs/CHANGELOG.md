@@ -31,6 +31,8 @@ Format: tanggal — deskripsi. Terbaru di atas.
   berlokal Indonesia; metode bayar memakai label Indonesia.
 - Laporan mengenal sumber "Pesanan AI" (filter dan rincian).
 - Halaman 404 berbahasa Indonesia.
+- Rekam suara menampilkan pesan saat gagal (dulu diam saja), mendukung
+  Safari/iPhone tanpa WebM (MP4), dan berhenti otomatis setelah 2 menit.
 
 ## 2026-12-22 — Perbaikan insight Lighthouse (landing)
 
