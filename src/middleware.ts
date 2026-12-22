@@ -4,7 +4,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 
 /**
  * Middleware berguna untuk:
- * 1. Menyegarkan session Supabase (cookies) di setiap request.
+ * 1. Menyegarkan session Supabase (cookies) di setiap request ke rute yang cocok dengan matcher.
  *    Ini WAJIB — client di browser tidak bisa dipercaya sepenuhnya.
  * 2. Protected routes: halaman aplikasi hanya untuk pengguna yang login.
  * 3. Pengguna yang sudah login tidak perlu buka login/register lagi.
@@ -14,7 +14,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
  * middleware ikut mengeceknya agar user diantar ke tempat yang tepat.
  */
 
-const PROTECTED_PREFIXES = [
+export const PROTECTED_PREFIXES = [
   "/dashboard",
   "/transaksi",
   "/kasir",
@@ -27,7 +27,7 @@ const PROTECTED_PREFIXES = [
   "/onboarding",
 ];
 
-const AUTH_PAGES = ["/login", "/register"];
+export const AUTH_PAGES = ["/login", "/register"];
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -60,8 +60,8 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const isAuthPage = AUTH_PAGES.includes(pathname);
 
-  // Halaman publik (landing, legal, callback) tidak butuh cek sesi —
-  // lewati round-trip ke Supabase agar terbuka lebih cepat.
+  // Pengaman kedua setelah matcher: rute di luar daftar tidak butuh cek
+  // sesi — lewati round-trip ke Supabase.
   if (!isProtected && !isAuthPage) {
     return supabaseResponse;
   }
@@ -101,8 +101,23 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Semua kecuali: static files, image optimization, api.
+     * Hanya rute yang butuh cek sesi: PROTECTED_PREFIXES + AUTH_PAGES.
+     * Halaman publik (landing, legal) dilayani langsung dari CDN tanpa
+     * menjalankan middleware. Next mewajibkan nilai literal di sini, jadi
+     * daftar ini HARUS diperbarui bersama konstanta di atas (dijaga oleh
+     * middleware.test.ts).
      */
-    "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)",
+    "/dashboard/:path*",
+    "/transaksi/:path*",
+    "/kasir/:path*",
+    "/struk/:path*",
+    "/assistant/:path*",
+    "/produk/:path*",
+    "/laporan/:path*",
+    "/pesanan/:path*",
+    "/pengaturan/:path*",
+    "/onboarding/:path*",
+    "/login",
+    "/register",
   ],
 };

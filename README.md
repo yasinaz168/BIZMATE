@@ -129,7 +129,7 @@ src/
 - **Row Level Security (RLS)** aktif di semua tabel — pengguna hanya
   dapat membaca/mengubah data bisnis miliknya, diverifikasi di
   **tingkat database**, bukan di aplikasi.
-- Session Supabase difresh setiap request via `middleware.ts`, dengan
+- Session Supabase difresh di setiap request ke rute terlindungi via `middleware.ts`, dengan
   `getUser()` yang memvalidasi token ke server Supabase.
 - Yang di-expose ke browser hanya **anon key** (publik by design).
   Service role key tidak dipakai di aplikasi ini.

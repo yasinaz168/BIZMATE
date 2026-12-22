@@ -1,5 +1,20 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+
+/**
+ * Font di-host sendiri dari paket npm (bukan Google Fonts):
+ * - tanpa request pihak ketiga yang memblokir render,
+ * - build tidak butuh koneksi ke Google (alasan next/font/google dihindari).
+ * Satu file variable font (subset latin) mencakup semua ketebalan.
+ */
+const jakarta = localFont({
+  src: "../../node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+  weight: "200 800",
+  style: "normal",
+  display: "swap",
+  variable: "--font-jakarta",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -21,19 +36,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id">
-      <head>
-        {/*
-          Font dimuat via <link> (bukan next/font) agar build tetap berhasil
-          walau koneksi font bermasalah — otomatis fallback ke font sistem.
-        */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-      </head>
+    <html lang="id" className={jakarta.variable}>
       <body className="min-h-screen bg-background font-sans">
         {children}
       </body>

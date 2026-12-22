@@ -20,7 +20,9 @@ flowchart TB
 - **Supabase Auth** email/password; `auth.getUser()` (validasi token ke
   server, bukan `getSession`) di setiap server component/action/route.
 - **Middleware** `src/middleware.ts`: `updateSession` me-refresh token
-  pada setiap request; matcher mengecualikan aset publik.
+  pada request ke rute terlindungi, `/login`, dan `/register`; halaman
+  publik tidak menjalankan middleware. Matcher dijaga sinkron dengan
+  `PROTECTED_PREFIXES` oleh `src/middleware.test.ts`.
 - **Route guard**: `(app)/layout.tsx` me-redirect ke `/login` (tanpa
   user) dan `/onboarding` (tanpa business). API routes mengembalikan
   401 langsung.
