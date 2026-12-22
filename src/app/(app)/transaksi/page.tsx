@@ -415,7 +415,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
                   Sebelumnya
                 </Link>
               ) : (
-                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-not-allowed opacity-40")}>
+                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "pointer-events-none font-medium text-muted-foreground")}>
                   <ArrowLeft />
                   Sebelumnya
                 </span>
@@ -430,7 +430,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
                   <ArrowRight />
                 </Link>
               ) : (
-                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-not-allowed opacity-40")}>
+                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "pointer-events-none font-medium text-muted-foreground")}>
                   Berikutnya
                   <ArrowRight />
                 </span>

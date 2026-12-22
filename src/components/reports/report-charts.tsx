@@ -16,7 +16,7 @@ import { formatIDR, formatIDRCompact } from "@/lib/format";
 const GREEN = "#087F73";
 const RED = "#C8473F";
 const GRID = "#DCE5E2";
-const TICK = { fontSize: 11, fill: "#71817D" };
+const TICK = { fontSize: 11, fill: "#5E6E69" };
 
 function MoneyTooltip({
   active,

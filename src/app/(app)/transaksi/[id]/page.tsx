@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, CircleAlert, ReceiptText } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentBusiness, getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { logDbError } from "@/lib/server-log";
 import { formatIDR, getPaymentLabel } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
@@ -120,23 +120,17 @@ export default async function TransaksiDetailPage({ params }: { params: PagePara
   // params.id adalah nilai ter-decode; validasi minimum → aman sebelum DB
   const { id } = await params;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
   }
 
   // business_id = hasil lookup server (pemilik user ini), BUKAN dari URL
-  const { data: business } = await supabase
-    .from("businesses")
-    .select("id")
-    .eq("owner_id", user.id)
-    .maybeSingle();
+  const business = await getCurrentBusiness();
   if (!business) {
     redirect("/onboarding");
   }
+  const supabase = await getSupabase();
 
   const retryHref = `/transaksi/${encodeURIComponent(id)}`;
 

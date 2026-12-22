@@ -166,7 +166,7 @@ export function ConversationList({
                     <p
                       className={cn(
                         "mt-0.5 truncate text-[11px] tabular-nums",
-                        active ? "text-primary/70" : "text-muted-foreground"
+                        active ? "text-primary-ink" : "text-muted-foreground"
                       )}
                     >
                       {listDateLabel(c.updated_at)}

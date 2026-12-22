@@ -2,6 +2,22 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-22 — Kecepatan & aksesibilitas halaman aplikasi
+
+- **Region server dipindah ke Singapura** (`vercel.json`: `sin1`).
+  Sebelumnya function berjalan di `iad1` (Washington DC) sementara
+  database Supabase ada di `ap-southeast-1` (Singapura), sehingga setiap
+  query menempuh jarak antarbenua.
+- `/pesanan`, `/pengaturan`, dan detail transaksi memakai helper sesi ber-cache
+  (`lib/supabase/session.ts`), tidak lagi mengulang query yang sudah
+  dijalankan layout.
+- Tombol "Edit & Kirim Ulang" di AI Assistant kini terlihat di perangkat
+  sentuh dan saat fokus keyboard; dulu hanya muncul saat hover.
+- Skeleton umum setinggi layar agar footer tidak melompat (CLS 0,07).
+- Aksesibilitas: kontras label grafik, tanggal percakapan aktif, dan
+  tombol halaman nonaktif; nama aksesibel kartu statistik & menu profil
+  sesuai teks yang tampil; urutan heading di Pengaturan.
+
 ## 2026-12-22 — Perbaikan insight Lighthouse (landing)
 
 - Font Plus Jakarta Sans kini di-host sendiri lewat `next/font/local` +
