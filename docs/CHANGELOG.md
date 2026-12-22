@@ -2,6 +2,22 @@
 
 Format: tanggal — deskripsi. Terbaru di atas.
 
+## 2026-12-22 — Perbaikan insight Lighthouse (landing)
+
+- Font Plus Jakarta Sans kini di-host sendiri lewat `next/font/local` +
+  paket `@fontsource-variable/plus-jakarta-sans` (satu variable font,
+  subset latin). Tidak ada lagi request ke Google Fonts yang memblokir
+  render; build tetap tidak butuh koneksi ke Google.
+- `experimental.inlineCss` aktif: CSS disisipkan ke HTML, tanpa request
+  stylesheet yang memblokir render.
+- Matcher `src/middleware.ts` kini hanya memuat rute terlindungi +
+  `/login` & `/register`. Halaman publik tidak lagi menjalankan
+  middleware. Rute terlindungi baru WAJIB ditambahkan ke
+  `PROTECTED_PREFIXES` dan matcher (dijaga `src/middleware.test.ts`).
+- Kontras teks persentase di mockup dashboard landing dinaikkan
+  (`text-white/40` → `text-white/60`) agar lolos WCAG AA.
+- Favicon `src/app/icon.svg` (dari logo) — sebelumnya `/favicon.ico` 404.
+
 ## 2026-12-05 — Kartu dashboard bisa diklik & dialog edit produk
 
 - 4 kartu statistik dashboard (penjualan hari ini, penjualan bulan ini,

@@ -56,7 +56,7 @@ export function DashboardPreview() {
                   <li key={p.name}>
                     <div className="flex justify-between text-[10px] text-white/70">
                       <span>{p.name}</span>
-                      <span className="text-white/40">{p.pct}%</span>
+                      <span className="text-white/60">{p.pct}%</span>
                     </div>
                     <div className="mt-1 h-1.5 rounded-full bg-white/10">
                       <div

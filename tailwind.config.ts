@@ -42,7 +42,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
-          '"Plus Jakarta Sans"',
+          "var(--font-jakarta)",
           "ui-sans-serif",
           "system-ui",
           "-apple-system",

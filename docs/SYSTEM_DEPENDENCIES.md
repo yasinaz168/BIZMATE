@@ -14,6 +14,7 @@
 | `@upstash/redis` | ^1.40.0 | Redis client untuk rate limit |
 | `recharts` | ^2.15.0 | Grafik dashboard (sales trend) |
 | `lucide-react` | ^0.500.0 | Ikon |
+| `@fontsource-variable/plus-jakarta-sans` | ^5.3.1 | File font yang di-host sendiri (via `next/font/local`) |
 | `class-variance-authority` | ^0.7.1 | Varian komponen UI |
 | `clsx` + `tailwind-merge` | ^2.1.1 / ^3.0.1 | `cn()` util |
 | `tailwindcss-animate` | ^1.0.7 | Animasi Tailwind |

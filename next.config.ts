@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
     // menu terasa instan. Server action yang memanggil revalidatePath tetap
     // meng-invalidasi cache ini, jadi data tidak basi setelah ada perubahan.
     staleTimes: { dynamic: 30, static: 180 },
+    // CSS (~8 KiB) disisipkan ke HTML agar tidak ada request stylesheet yang
+    // memblokir render pertama.
+    inlineCss: true,
     // Impor ikon per-modul → bundle lebih kecil & kompilasi dev lebih cepat.
     optimizePackageImports: ["lucide-react", "recharts"],
   },
