@@ -123,15 +123,6 @@ export function AuthForm({
         {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {isRegister ? "Buat Akun" : "Masuk"}
       </Button>
-
-      {!isRegister && (
-        <p className="text-center text-sm text-muted-foreground">
-          Belum punya akun?{" "}
-          <Link href="/register" className="font-semibold text-primary-ink hover:underline">
-            Daftar di sini
-          </Link>
-        </p>
-      )}
     </form>
   );
 }

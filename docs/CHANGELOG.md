@@ -17,6 +17,8 @@ Format: tanggal — deskripsi. Terbaru di atas.
 - Kontras teks persentase di mockup dashboard landing dinaikkan
   (`text-white/40` → `text-white/60`) agar lolos WCAG AA.
 - Favicon `src/app/icon.svg` (dari logo) — sebelumnya `/favicon.ico` 404.
+- Ajakan daftar yang tampil dua kali di halaman login dihapus satu
+  (dari `AuthForm`); yang di footer halaman tetap ada.
 
 ## 2026-12-05 — Kartu dashboard bisa diklik & dialog edit produk
 
