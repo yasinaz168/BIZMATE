@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -57,7 +58,7 @@ export const metadata = { title: "Transaksi" };
  * - Search (q) & filter (tanggal/jenis/sumber/metode/status) dibangun
  *   di SERVER (lib/transactions/filters.ts) — bukan filter di browser.
  * - Pagination server-side: .range(from, to) + count "exact".
- * - Halaman /transaksi/baru (manual) & detail item: tahap berikutnya.
+ * - Keterangan tiap baris menaut ke /transaksi/[id] (struk & pembatalan).
  * - Transaksi POS read-only di halaman ini; tidak ada tulis/hapus.
  */
 
@@ -110,6 +111,19 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
     business.id,
     filters
   )) as DbQueryResult;
+  let loadedPage = filters.page;
+
+  // PostgREST menolak offset di luar jumlah baris (PGRST103) alih-alih
+  // mengembalikan daftar kosong. Ambil halaman 1 untuk mendapat count, lalu
+  // clampPage di bawah memilih halaman terakhir yang ada.
+  if ((list.error as { code?: string } | null)?.code === "PGRST103" && filters.page > 1) {
+    loadedPage = 1;
+    list = (await openTransactionList(
+      supabase.from("transactions").select(LIST_COLUMNS, { count: "exact" }),
+      business.id,
+      { ...filters, page: 1 }
+    )) as DbQueryResult;
+  }
 
   if (list.error) {
     logDbError({ route: "transaksi/page", table: "transactions", op: "select" }, list.error);
@@ -126,7 +140,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
 
   // Halaman di luar rentang (mis. URL lama) → ambil ulang halaman terakhir.
   const safePage = clampPage(filters.page, totalCount);
-  if (safePage !== filters.page) {
+  if (safePage !== loadedPage) {
     list = (await openTransactionList(
       supabase.from("transactions").select(LIST_COLUMNS, { count: "exact" }),
       business.id,
@@ -211,9 +225,8 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
       )}
 
       {/* ---------- pencarian & filter (form GET — tetap pakai server) ---------- */}
-      <form
+      <Form
         action="/transaksi"
-        method="get"
         aria-label="Cari dan filter transaksi"
         className="space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5"
       >
@@ -290,7 +303,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
             </Link>
           )}
         </div>
-      </form>
+      </Form>
 
       {/* ---------- daftar / empty state ---------- */}
       {!hasAnyTransaction ? (
@@ -364,7 +377,13 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
                         {item.dateLabel}
                       </TableCell>
                       <TableCell className="max-w-[160px] truncate font-medium sm:max-w-none">
-                        {item.title}
+                        <Link
+                          href={`/transaksi/${encodeURIComponent(item.id)}`}
+                          prefetch={false}
+                          className="underline-offset-4 hover:text-primary-ink hover:underline"
+                        >
+                          {item.title}
+                        </Link>
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         {source ? <Badge variant={source.variant}>{source.label}</Badge> : "—"}
@@ -415,7 +434,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
                   Sebelumnya
                 </Link>
               ) : (
-                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-not-allowed opacity-40")}>
+                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "pointer-events-none font-medium text-muted-foreground")}>
                   <ArrowLeft />
                   Sebelumnya
                 </span>
@@ -430,7 +449,7 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Se
                   <ArrowRight />
                 </Link>
               ) : (
-                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-not-allowed opacity-40")}>
+                <span aria-hidden="true" className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "pointer-events-none font-medium text-muted-foreground")}>
                   Berikutnya
                   <ArrowRight />
                 </span>

@@ -45,14 +45,14 @@ export function SalesChart({ data, className }: SalesChartProps) {
             dataKey="day"
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 11, fill: "#71817D" }}
+            tick={{ fontSize: 11, fill: "#5E6E69" }}
             interval="preserveStartEnd"
             minTickGap={24}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 11, fill: "#71817D" }}
+            tick={{ fontSize: 11, fill: "#5E6E69" }}
             width={48}
             tickFormatter={(v: number) => formatIDRCompact(v)}
           />

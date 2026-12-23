@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatIDR, getPaymentLabel, getTypeLabel } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,7 +34,13 @@ export function RecentTransactions({ transactions }: { transactions: Transaction
           <TableRow key={t.id}>
             <TableCell className="whitespace-nowrap text-muted-foreground">{t.date}</TableCell>
             <TableCell className="max-w-[130px] truncate font-medium sm:max-w-none">
-              {t.title}
+              <Link
+                href={`/transaksi/${encodeURIComponent(t.id)}`}
+                prefetch={false}
+                className="underline-offset-4 hover:text-primary-ink hover:underline"
+              >
+                {t.title}
+              </Link>
             </TableCell>
             <TableCell>
               <Badge variant={t.type === "income" ? "income" : "expense"}>

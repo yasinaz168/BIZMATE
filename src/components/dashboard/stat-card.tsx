@@ -47,7 +47,6 @@ export function StatCard({ label, value, hint, icon: Icon, tone = "primary", hre
     return (
       <Link
         href={href}
-        aria-label={`${label}: ${value} — lihat detail`}
         className={cn(
           base,
           "group block transition-all hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

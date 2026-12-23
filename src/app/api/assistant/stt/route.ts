@@ -75,7 +75,7 @@ export async function POST(request: Request) {
 
   if (!ALLOWED_STT_MIME_TYPES.includes(file.type)) {
     return NextResponse.json(
-      { error: "Format audio tidak didukung (pakai MP3/WAV/WebM)." },
+      { error: "Format audio tidak didukung (pakai MP3/WAV/WebM/M4A)." },
       { status: 400 }
     );
   }

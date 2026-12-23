@@ -59,6 +59,10 @@ berurutan, satu per satu. Bukan `supabase db push`.
 
 Sudah ter-link (`vercel link` → project `bizmate`).
 
+Function berjalan di Singapura (`sin1`, diatur di `vercel.json`) agar dekat
+dengan database Supabase (`ap-southeast-1`). Bila region database pindah,
+ubah juga `vercel.json`.
+
 ```bash
 # Deploy preview
 vercel

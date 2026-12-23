@@ -77,7 +77,7 @@ export function ProfileMenu({ businessName, category, phone, email }: ProfileMen
           open && "bg-muted text-foreground"
         )}
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-deep text-[11px] font-bold text-white">
+        <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-deep text-[11px] font-bold text-white">
           {initial}
         </span>
         <span className="hidden lg:inline">Profil</span>

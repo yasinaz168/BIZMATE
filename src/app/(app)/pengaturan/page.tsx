@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { ShieldCheck, Clock, Coins } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SignOutButton } from "@/components/layout/sign-out-confirm";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser, getSupabase } from "@/lib/supabase/session";
 import { BusinessProfileForm } from "./business-profile-form";
 import { ChangePasswordForm } from "./change-password-form";
 
@@ -13,11 +13,9 @@ export const metadata = { title: "Pengaturan" };
  * Menampilkan akun & preferensi, dan tombol keluar yang fungsional.
  */
 export default async function PengaturanPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) redirect("/login");
+  const supabase = await getSupabase();
 
   const [businessRes, profileRes] = await Promise.all([
     supabase.from("businesses").select("*").eq("owner_id", user.id).maybeSingle(),

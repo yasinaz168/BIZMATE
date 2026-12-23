@@ -785,7 +785,7 @@ function UserMessage({
           onClick={onStartEdit}
           disabled={disabled}
           aria-label="Edit pesan"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary-ink opacity-0 transition-all hover:border-primary/40 hover:bg-primary/10 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary-ink transition-all hover:border-primary/40 hover:bg-primary/10 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0 disabled:cursor-not-allowed disabled:opacity-30"
         >
           <Pencil className="h-3 w-3" />
           Edit & Kirim Ulang
